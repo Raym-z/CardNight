@@ -1,0 +1,61 @@
+/**
+ * Money is represented as integer minor units (cents) everywhere. No floating
+ * point arithmetic is ever used to compute a balance.
+ */
+
+export class MoneyError extends Error {}
+
+const MAX_AMOUNT_CENTS = 1_000_000_000;
+
+export function assertCents(value: number): number {
+  if (!Number.isSafeInteger(value)) {
+    throw new MoneyError("Amount must be a whole number of cents");
+  }
+  return value;
+}
+
+/** Parses a human amount ("12", "12.5", "12.50") into integer cents. */
+export function parseAmountToCents(raw: string): number | null {
+  const value = raw.trim();
+  if (!/^\d{1,9}(?:\.\d{1,2})?$/.test(value)) return null;
+
+  const [whole, fraction = ""] = value.split(".");
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  if (!Number.isSafeInteger(cents) || cents <= 0 || cents > MAX_AMOUNT_CENTS) return null;
+  return cents;
+}
+
+export function formatCents(cents: number, symbol = "$"): string {
+  assertCents(cents);
+  const absolute = Math.abs(cents);
+  const fractionDigits = absolute % 100 === 0 ? 0 : 2;
+  const amount = new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(absolute / 100);
+  return `${symbol}${amount}`;
+}
+
+export function formatSignedCents(cents: number, symbol = "$"): string {
+  assertCents(cents);
+  const prefix = cents > 0 ? "+" : cents < 0 ? "−" : "";
+  return `${prefix}${formatCents(cents, symbol)}`;
+}
+
+export function formatCompactCents(cents: number, symbol = "$"): string {
+  assertCents(cents);
+  const absolute = Math.abs(cents);
+  const prefix = cents < 0 ? "−" : "";
+  if (absolute < 100_000) return `${prefix}${formatCents(absolute, symbol)}`;
+  if (absolute < 100_000_000) {
+    const value = absolute / 100_000;
+    return `${prefix}${symbol}${value.toFixed(value >= 10 ? 0 : 1)}k`;
+  }
+  const value = absolute / 100_000_000;
+  return `${prefix}${symbol}${value.toFixed(value >= 10 ? 0 : 1)}m`;
+}
+
+/** Formats a whole percentage from an integer ratio (0-1). */
+export function formatPercent(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}

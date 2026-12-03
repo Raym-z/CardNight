@@ -1,0 +1,5 @@
+-- Demo data is created by `npm run seed` (scripts/seed.mjs), because Supabase
+-- Auth users must be created through the Admin API to get valid identities.
+--
+-- This file intentionally contains no data so `supabase db reset` stays fast and
+-- deterministic. Run `npm run seed` after reset to populate the demo realm.

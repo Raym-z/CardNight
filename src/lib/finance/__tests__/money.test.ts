@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  formatCents,
+  formatCompactCents,
+  formatSignedCents,
+  MoneyError,
+  parseAmountToCents,
+  assertCents,
+} from "@/lib/finance/money";
+
+describe("parseAmountToCents", () => {
+  it("parses whole amounts", () => {
+    expect(parseAmountToCents("12")).toBe(1200);
+    expect(parseAmountToCents(" 20 ")).toBe(2000);
+  });
+
+  it("parses decimal currency amounts without floating point drift", () => {
+    expect(parseAmountToCents("0.01")).toBe(1);
+    expect(parseAmountToCents("0.1")).toBe(10);
+    expect(parseAmountToCents("12.5")).toBe(1250);
+    expect(parseAmountToCents("12.50")).toBe(1250);
+    expect(parseAmountToCents("999999999.99")).toBeNull();
+  });
+
+  it("rejects negative, zero, malformed, and excessive amounts", () => {
+    expect(parseAmountToCents("-5")).toBeNull();
+    expect(parseAmountToCents("-0.01")).toBeNull();
+    expect(parseAmountToCents("0")).toBeNull();
+    expect(parseAmountToCents("0.00")).toBeNull();
+    expect(parseAmountToCents("1.234")).toBeNull();
+    expect(parseAmountToCents("abc")).toBeNull();
+    expect(parseAmountToCents("1,000")).toBeNull();
+    expect(parseAmountToCents("100000000.01")).toBeNull();
+  });
+});
+
+describe("formatting", () => {
+  it("formats cents with and without fractions", () => {
+    expect(formatCents(2000)).toBe("$20");
+    expect(formatCents(2050)).toBe("$20.50");
+    expect(formatCents(-1550, "€")).toBe("€15.50");
+    expect(formatCents(123456789)).toBe("$1,234,567.89");
+  });
+
+  it("formats signed values and compact values", () => {
+    expect(formatSignedCents(2000)).toBe("+$20");
+    expect(formatSignedCents(-2000)).toBe("−$20");
+    expect(formatSignedCents(0)).toBe("$0");
+    expect(formatCompactCents(150000)).toBe("$1.5k");
+    expect(formatCompactCents(-250000)).toBe("−$2.5k");
+  });
+
+  it("rejects non-integer cents", () => {
+    expect(() => assertCents(1.5)).toThrow(MoneyError);
+    expect(() => formatCents(Number.NaN)).toThrow(MoneyError);
+  });
+});
