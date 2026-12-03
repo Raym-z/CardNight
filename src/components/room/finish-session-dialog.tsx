@@ -6,6 +6,7 @@ import { AlertCircle, Flag, Loader2, Sparkles } from "lucide-react";
 import { completeSessionAction } from "@/app/actions/session";
 import { initialFormState } from "@/lib/action-state";
 import { Balance } from "@/components/balance";
+import { useRoomConnection } from "@/components/room/room-connection";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -28,6 +29,7 @@ export function FinishSessionDialog({
   currencySymbol: string;
 }) {
   const [open, setOpen] = useState(false);
+  const { canMutate } = useRoomConnection();
   const [state, formAction, pending] = useActionState(completeSessionAction, initialFormState);
   const sorted = [...standings].sort((a, b) => b.balanceCents - a.balanceCents);
 
@@ -75,9 +77,9 @@ export function FinishSessionDialog({
             <Button type="button" variant="ghost" onClick={() => setOpen(false)} disabled={pending}>
               Cancel
             </Button>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending || !canMutate}>
               {pending ? <Loader2 className="size-4 animate-spin" /> : <Flag className="size-4" />}
-              {pending ? "Settling…" : "Finish & settle"}
+              {pending ? "Settling…" : canMutate ? "Finish & settle" : "Reconnect to settle"}
             </Button>
           </DialogFooter>
         </form>

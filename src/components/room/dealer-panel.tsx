@@ -15,6 +15,7 @@ import { toast } from "sonner";
 
 import { assignDealerAction, endRoundAction } from "@/app/actions/session";
 import { PlayerAvatar } from "@/components/player-avatar";
+import { useRoomConnection } from "@/components/room/room-connection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,6 +48,7 @@ export function DealerPanel({
   roundCount: number;
 }) {
   const router = useRouter();
+  const { canMutate } = useRoomConnection();
   const [assignOpen, setAssignOpen] = useState(false);
   const [dealerId, setDealerId] = useState(
     activeRound?.dealerSessionParticipantId ?? standings[0]?.sessionParticipantId ?? "",
@@ -130,16 +132,21 @@ export function DealerPanel({
 
         {canOperate ? (
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => setAssignOpen(true)} disabled={pending}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setAssignOpen(true)}
+              disabled={pending || !canMutate}
+            >
               <ArrowRightLeft className="size-3.5" /> Pass dealer
             </Button>
             {activeRound ? (
-              <Button variant="ghost" size="sm" onClick={endRound} disabled={pending}>
+              <Button variant="ghost" size="sm" onClick={endRound} disabled={pending || !canMutate}>
                 {pending ? <Loader2 className="size-3.5 animate-spin" /> : <Square className="size-3 fill-current" />}
                 End round
               </Button>
             ) : (
-              <Button size="sm" onClick={() => setAssignOpen(true)} disabled={pending}>
+              <Button size="sm" onClick={() => setAssignOpen(true)} disabled={pending || !canMutate}>
                 <Play className="size-3.5" /> Start round
               </Button>
             )}
@@ -202,7 +209,7 @@ export function DealerPanel({
             <Button variant="ghost" onClick={() => setAssignOpen(false)} disabled={pending}>
               Cancel
             </Button>
-            <Button onClick={assign} disabled={pending || !dealerId}>
+            <Button onClick={assign} disabled={pending || !dealerId || !canMutate}>
               {pending ? <Loader2 className="size-4 animate-spin" /> : null}
               {activeRound ? "Save round & pass deal" : "Start round"}
             </Button>

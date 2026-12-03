@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { startSessionAction } from "@/app/actions/rooms";
 import { PlayerAvatar } from "@/components/player-avatar";
+import { useRoomConnection } from "@/components/room/room-connection";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -34,6 +35,7 @@ export function StartSessionDialog({
   players: Player[];
 }) {
   const router = useRouter();
+  const { canMutate } = useRoomConnection();
   const [open, setOpen] = useState(false);
   const [dealerId, setDealerId] = useState(
     players.find((player) => player.role === "owner")?.id ?? players[0]?.id ?? "",
@@ -118,9 +120,12 @@ export function StartSessionDialog({
           <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>
             Cancel
           </Button>
-          <Button onClick={start} disabled={pending || players.length < 2 || !dealerId}>
+          <Button
+            onClick={start}
+            disabled={pending || players.length < 2 || !dealerId || !canMutate}
+          >
             {pending ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
-            {pending ? "Starting…" : "Start session"}
+            {pending ? "Starting…" : canMutate ? "Start session" : "Reconnect to start"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -21,6 +21,7 @@ import {
 } from "@/lib/finance/settlement";
 import { parseAmountToCents } from "@/lib/finance/money";
 import {
+  resolveTransactionSchema,
   reverseTransactionSchema,
   transactionSchema,
 } from "@/lib/validation";
@@ -50,6 +51,48 @@ export async function recordTransactionAction(
 
   if (error || !data) return { ok: false, error: errorMessage(error) };
   return { ok: true, transactionId: data.id };
+}
+
+/**
+ * Read-only reconciliation for a submission whose client never received a
+ * response. RLS ensures the caller can only inspect their own room's session.
+ */
+export async function resolveTransactionSubmissionAction(input: unknown): Promise<
+  ActionResult<{
+    found: boolean;
+    transactionId: string | null;
+    sessionStatus: "active" | "completed" | "cancelled" | null;
+  }>
+> {
+  const context = await requireUser();
+  const parsed = resolveTransactionSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+
+  const [{ data: transaction, error: transactionError }, { data: session, error: sessionError }] =
+    await Promise.all([
+      context.supabase
+        .from("game_transactions")
+        .select("id")
+        .eq("idempotency_key", parsed.data.idempotencyKey)
+        .eq("session_id", parsed.data.sessionId)
+        .maybeSingle(),
+      context.supabase
+        .from("game_sessions")
+        .select("status")
+        .eq("id", parsed.data.sessionId)
+        .maybeSingle(),
+    ]);
+
+  if (transactionError) return { ok: false, error: errorMessage(transactionError) };
+  if (sessionError) return { ok: false, error: errorMessage(sessionError) };
+  if (!session) return { ok: false, error: "Session unavailable" };
+
+  return {
+    ok: true,
+    found: Boolean(transaction),
+    transactionId: transaction?.id ?? null,
+    sessionStatus: session.status,
+  };
 }
 
 export async function reverseTransactionAction(

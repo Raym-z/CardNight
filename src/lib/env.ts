@@ -4,7 +4,11 @@ const schema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(20),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(20).optional(),
-  NEXT_PUBLIC_SITE_URL: z.string().url().default("http://localhost:3000"),
+  // Treat an empty value in .env.local the same as an unset value.
+  NEXT_PUBLIC_SITE_URL: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().url().optional(),
+  ),
 });
 
 const parsed = schema.safeParse({
@@ -24,7 +28,7 @@ export const env = {
   supabaseUrl: parsed.data.NEXT_PUBLIC_SUPABASE_URL,
   supabaseAnonKey: parsed.data.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   serviceRoleKey: parsed.data.SUPABASE_SERVICE_ROLE_KEY,
-  siteUrl: parsed.data.NEXT_PUBLIC_SITE_URL.replace(/\/$/, ""),
+  siteUrl: (parsed.data.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, ""),
 };
 
 export function requireServiceRoleKey(): string {

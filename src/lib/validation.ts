@@ -68,6 +68,11 @@ export const reverseTransactionSchema = z.object({
   idempotencyKey: z.string().uuid(),
 });
 
+export const resolveTransactionSchema = z.object({
+  sessionId: z.string().uuid(),
+  idempotencyKey: z.string().uuid(),
+});
+
 export const roomSettingsSchema = roomSchema.extend({
   removePassword: z.string().optional(),
 });

@@ -6,6 +6,7 @@ import { DoorClosed, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { closeRoomAction } from "@/app/actions/rooms";
+import { useRoomConnection } from "@/components/room/room-connection";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,6 +20,7 @@ import {
 
 export function CloseRoomButton({ roomId, disabled }: { roomId: string; disabled: boolean }) {
   const router = useRouter();
+  const { canMutate } = useRoomConnection();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -54,8 +56,9 @@ export function CloseRoomButton({ roomId, disabled }: { roomId: string; disabled
           <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>
             Cancel
           </Button>
-          <Button variant="destructive" onClick={close} disabled={pending}>
-            {pending ? <Loader2 className="size-4 animate-spin" /> : null} Close room
+          <Button variant="destructive" onClick={close} disabled={pending || !canMutate}>
+            {pending ? <Loader2 className="size-4 animate-spin" /> : null}
+            {canMutate ? "Close room" : "Reconnect to close"}
           </Button>
         </DialogFooter>
       </DialogContent>

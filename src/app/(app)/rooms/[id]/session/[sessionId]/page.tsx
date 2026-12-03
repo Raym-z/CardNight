@@ -11,11 +11,14 @@ import {
 } from "lucide-react";
 
 import { Balance } from "@/components/balance";
-import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { BalanceBoard } from "@/components/room/balance-board";
 import { CancelSessionDialog } from "@/components/room/cancel-session-dialog";
 import { DealerPanel } from "@/components/room/dealer-panel";
 import { FinishSessionDialog } from "@/components/room/finish-session-dialog";
+import {
+  ConnectionStatus,
+  RoomConnectionProvider,
+} from "@/components/room/room-connection";
 import { RoundHistory } from "@/components/room/round-history";
 import { SettlementView } from "@/components/room/settlement-view";
 import { TransactionComposer } from "@/components/room/transaction-composer";
@@ -60,9 +63,8 @@ export default async function SessionPage({
     .reduce((sum, standing) => sum + standing.balanceCents, 0);
 
   return (
+    <RoomConnectionProvider roomId={room.id} sessionId={session.id}>
     <div className="space-y-5 pb-8">
-      <RealtimeRefresh roomId={room.id} sessionId={session.id} className="float-right" />
-
       <div>
         <Link
           href={`/rooms/${room.id}`}
@@ -109,6 +111,7 @@ export default async function SessionPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <ConnectionStatus />
             {isActive && isOwner ? (
               <>
                 <FinishSessionDialog
@@ -312,5 +315,6 @@ export default async function SessionPage({
         </div>
       )}
     </div>
+    </RoomConnectionProvider>
   );
 }

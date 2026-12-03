@@ -6,6 +6,7 @@ import { Loader2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { cancelSessionAction } from "@/app/actions/session";
+import { useRoomConnection } from "@/components/room/room-connection";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -27,6 +28,7 @@ export function CancelSessionDialog({
   isOwner: boolean;
 }) {
   const router = useRouter();
+  const { canMutate } = useRoomConnection();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -62,8 +64,9 @@ export function CancelSessionDialog({
           <Button variant="ghost" onClick={() => setOpen(false)} disabled={pending}>
             Keep playing
           </Button>
-          <Button variant="destructive" onClick={cancel} disabled={pending}>
-            {pending ? <Loader2 className="size-4 animate-spin" /> : null} Cancel session
+          <Button variant="destructive" onClick={cancel} disabled={pending || !canMutate}>
+            {pending ? <Loader2 className="size-4 animate-spin" /> : null}
+            {canMutate ? "Cancel session" : "Reconnect to cancel"}
           </Button>
         </DialogFooter>
       </DialogContent>

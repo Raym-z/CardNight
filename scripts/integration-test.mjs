@@ -23,6 +23,13 @@ if (!url || !anonKey || !serviceKey) {
   console.error("Missing Supabase environment variables");
   process.exit(1);
 }
+const isLocal = /^(https?:\/\/)?(127\.0\.0\.1|localhost)/.test(url);
+if (isLocal && serviceKey.startsWith("sb_secret_")) {
+  console.error(
+    "The local GoTrue Admin API requires the JWT SERVICE_ROLE_KEY from `npx supabase status`, not an sb_secret_ key.",
+  );
+  process.exit(1);
+}
 
 const admin = createClient(url, serviceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
@@ -48,6 +55,30 @@ function expectError(result, label) {
 function expectOk(result, label) {
   check(!result.error, `${label}${result.error ? `: ${result.error.message}` : ""}`);
   return result.data;
+}
+
+function waitForSubscription(channel, label) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label}: subscribe timeout`)), 12_000);
+    channel.subscribe((status) => {
+      if (status === "SUBSCRIBED") {
+        clearTimeout(timer);
+        resolve();
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        clearTimeout(timer);
+        reject(new Error(`${label}: ${status}`));
+      }
+    });
+  });
+}
+
+async function waitFor(predicate, label, timeoutMs = 8_000) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    if (predicate()) return true;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return false;
 }
 
 async function createUser(label) {
@@ -329,6 +360,251 @@ async function main() {
   });
   expectError(cancelWrite, "transaction on cancelled session");
 
+  // Reconnect + simultaneous submissions + completion while disconnected
+  console.log("\n  Reconnect simulation");
+  const reconnectRoom = await createRoom(alice.client, "Reconnect Table");
+  expectOk(
+    await admin.rpc("join_room_as_user", {
+      p_room_id: reconnectRoom.id,
+      p_user_id: bob.id,
+      p_is_guest: false,
+      p_guest_name: null,
+      p_guest_avatar: null,
+    }),
+    "second player joins reconnect room",
+  );
+  const aliceReconnectP = await participantFor(reconnectRoom.id, alice.id);
+  const bobReconnectP = await participantFor(reconnectRoom.id, bob.id);
+  const reconnectSessionId = expectOk(
+    await alice.client.rpc("start_session", {
+      p_room_id: reconnectRoom.id,
+      p_dealer_participant_id: aliceReconnectP.id,
+    }),
+    "reconnect test session starts",
+  );
+  const { data: reconnectSeats } = await admin
+    .from("session_participants")
+    .select("*")
+    .eq("session_id", reconnectSessionId);
+  const reconnectAliceSeat = reconnectSeats.find((seat) => seat.participant_id === aliceReconnectP.id);
+  const reconnectBobSeat = reconnectSeats.find((seat) => seat.participant_id === bobReconnectP.id);
+
+  let bobEvents = 0;
+  const firstChannel = bob.client
+    .channel(`reconnect-first-${Date.now()}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "game_transactions",
+        filter: `session_id=eq.${reconnectSessionId}`,
+      },
+      () => {
+        bobEvents += 1;
+      },
+    );
+  await waitForSubscription(firstChannel, "bob initial subscription");
+  await bob.client.removeChannel(firstChannel); // simulate a dropped mobile connection
+
+  const duplicateKey = randomUUID();
+  const duplicatePayload = {
+    p_session_id: reconnectSessionId,
+    p_from_participant_id: reconnectBobSeat.id,
+    p_to_participant_id: reconnectAliceSeat.id,
+    p_amount_cents: 100,
+    p_note: "concurrent retry",
+    p_idempotency_key: duplicateKey,
+    p_kind: "transfer",
+  };
+  const duplicateResults = await Promise.all(
+    Array.from({ length: 5 }, () => alice.client.rpc("record_transaction", duplicatePayload)),
+  );
+  const duplicateIds = new Set(duplicateResults.map((result) => result.data?.id).filter(Boolean));
+  check(
+    duplicateResults.every((result) => !result.error) && duplicateIds.size === 1,
+    "five simultaneous retries with one idempotency key resolve to one transaction",
+  );
+  const { count: duplicateRows } = await admin
+    .from("game_transactions")
+    .select("id", { count: "exact", head: true })
+    .eq("idempotency_key", duplicateKey);
+  check(duplicateRows === 1, "concurrent duplicate submissions create one ledger row");
+
+  const [distinctOne, distinctTwo] = await Promise.all([
+    alice.client.rpc("record_transaction", {
+      p_session_id: reconnectSessionId,
+      p_from_participant_id: reconnectBobSeat.id,
+      p_to_participant_id: reconnectAliceSeat.id,
+      p_amount_cents: 500,
+      p_note: "simultaneous A",
+      p_idempotency_key: randomUUID(),
+      p_kind: "transfer",
+    }),
+    alice.client.rpc("record_transaction", {
+      p_session_id: reconnectSessionId,
+      p_from_participant_id: reconnectAliceSeat.id,
+      p_to_participant_id: reconnectBobSeat.id,
+      p_amount_cents: 200,
+      p_note: "simultaneous B",
+      p_idempotency_key: randomUUID(),
+      p_kind: "transfer",
+    }),
+  ]);
+  check(!distinctOne.error && !distinctTwo.error, "simultaneous distinct transactions both commit");
+  check(
+    bobEvents === 0,
+    "disconnected client receives no Realtime events (forcing authoritative resync)",
+  );
+
+  // This is the authoritative read model the app fetches after a reconnect.
+  const { data: bobSessionAfterMissedEvents } = await bob.client
+    .from("game_sessions")
+    .select("status")
+    .eq("id", reconnectSessionId)
+    .single();
+  const { data: bobStandingsAfterMissedEvents } = await bob.client
+    .from("v_session_standings")
+    .select("*")
+    .eq("session_id", reconnectSessionId);
+  const { data: bobActiveRounds } = await bob.client
+    .from("game_rounds")
+    .select("*")
+    .eq("session_id", reconnectSessionId)
+    .eq("status", "active");
+  const { data: bobTransactionsAfterMissedEvents } = await bob.client
+    .from("game_transactions")
+    .select("id")
+    .eq("session_id", reconnectSessionId);
+  const bobBalanceAfterMissedEvents = bobStandingsAfterMissedEvents.find(
+    (standing) => standing.participant_id === bobReconnectP.id,
+  );
+
+  check(bobSessionAfterMissedEvents?.status === "active", "resync sees the still-active session");
+  check(bobStandingsAfterMissedEvents.length === 2, "resync restores all participants");
+  check(
+    bobStandingsAfterMissedEvents.reduce((sum, row) => sum + Number(row.balance_cents), 0) === 0,
+    "resynced balances still sum to zero",
+  );
+  check(
+    Number(bobBalanceAfterMissedEvents?.balance_cents) === -400,
+    "resync applies missed simultaneous transactions exactly once",
+  );
+  check(
+    bobActiveRounds?.length === 1 &&
+      bobActiveRounds[0].dealer_participant_id === reconnectAliceSeat.id,
+    "resync restores the current round and dealer",
+  );
+  check(
+    bobTransactionsAfterMissedEvents.length === 3,
+    "resync restores the complete transaction history without duplicate rows",
+  );
+
+  let bobEventsAfterReconnect = 0;
+  const secondChannel = bob.client
+    .channel(`reconnect-second-${Date.now()}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "game_transactions",
+        filter: `session_id=eq.${reconnectSessionId}`,
+      },
+      () => {
+        bobEventsAfterReconnect += 1;
+      },
+    );
+  await waitForSubscription(secondChannel, "bob reconnected subscription");
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  expectOk(
+    await alice.client.rpc("record_transaction", {
+      p_session_id: reconnectSessionId,
+      p_from_participant_id: reconnectBobSeat.id,
+      p_to_participant_id: reconnectAliceSeat.id,
+      p_amount_cents: 200,
+      p_note: "after reconnect",
+      p_idempotency_key: randomUUID(),
+      p_kind: "transfer",
+    }),
+    "transaction after realtime reconnect",
+  );
+  check(
+    await waitFor(() => bobEventsAfterReconnect === 1, "reconnected event", 15_000),
+    "reconnected Realtime subscription receives new events",
+  );
+  await bob.client.removeChannel(secondChannel); // disconnect again
+
+  const { data: reconnectFinalBalances } = await admin
+    .from("v_session_balances")
+    .select("*")
+    .eq("session_id", reconnectSessionId);
+  const debtor = reconnectFinalBalances.find((row) => Number(row.balance_cents) < 0);
+  const creditor = reconnectFinalBalances.find((row) => Number(row.balance_cents) > 0);
+  const reconnectSettlementId = expectOk(
+    await alice.client.rpc("complete_session", {
+      p_session_id: reconnectSessionId,
+      p_optimized_transfers: [
+        {
+          fromParticipantId: debtor.session_participant_id,
+          toParticipantId: creditor.session_participant_id,
+          amountCents: -Number(debtor.balance_cents),
+        },
+      ],
+      p_individual_debts: [
+        {
+          fromParticipantId: debtor.session_participant_id,
+          toParticipantId: creditor.session_participant_id,
+          amountCents: -Number(debtor.balance_cents),
+        },
+      ],
+    }),
+    "owner completes session while other player is disconnected",
+  );
+
+  const { data: completedWhileAway } = await bob.client
+    .from("game_sessions")
+    .select("status")
+    .eq("id", reconnectSessionId)
+    .single();
+  const { data: settlementWhileAway } = await bob.client
+    .from("settlements")
+    .select("id, status, transfer_count")
+    .eq("session_id", reconnectSessionId)
+    .single();
+  const { data: transfersWhileAway } = await bob.client
+    .from("settlement_transfers")
+    .select("id, status")
+    .eq("settlement_id", reconnectSettlementId);
+  check(
+    completedWhileAway?.status === "completed",
+    "reconnect resync sees a session completed while offline",
+  );
+  check(
+    settlementWhileAway?.transfer_count === 1 && transfersWhileAway?.length === 1,
+    "reconnect resync restores the generated settlement",
+  );
+  expectError(
+    await alice.client.rpc("record_transaction", {
+      p_session_id: reconnectSessionId,
+      p_from_participant_id: reconnectBobSeat.id,
+      p_to_participant_id: reconnectAliceSeat.id,
+      p_amount_cents: 100,
+      p_idempotency_key: randomUUID(),
+      p_kind: "transfer",
+    }),
+    "completed session rejects new transactions after reconnect",
+  );
+
+  const directJoin = await outsider.client.rpc("join_room_as_user", {
+    p_room_id: room.id,
+    p_user_id: outsider.id,
+    p_is_guest: false,
+    p_guest_name: null,
+    p_guest_avatar: null,
+  });
+  expectError(directJoin, "authenticated clients cannot call the service-role join RPC directly");
+
   // Guest isolation
   const guestRoom = await createRoom(alice.client, "Guest Isolation Table");
   const guestClient = createClient(url, anonKey, {
@@ -336,7 +612,7 @@ async function main() {
   });
   const anonymous = await guestClient.auth.signInAnonymously();
   if (anonymous.data.user) createdUserIds.push(anonymous.data.user.id);
-  expectOk(
+  const firstGuestJoin = expectOk(
     await admin.rpc("join_room_as_user", {
       p_room_id: guestRoom.id,
       p_user_id: anonymous.data.user.id,
@@ -346,6 +622,27 @@ async function main() {
     }),
     "anonymous guest joins their room",
   );
+  const repeatedGuestJoin = expectOk(
+    await admin.rpc("join_room_as_user", {
+      p_room_id: guestRoom.id,
+      p_user_id: anonymous.data.user.id,
+      p_is_guest: true,
+      p_guest_name: "Integration Duck",
+      p_guest_avatar: null,
+    }),
+    "anonymous guest refresh/rejoin is idempotent",
+  );
+  check(
+    repeatedGuestJoin.id === firstGuestJoin.id,
+    "rejoining with the same guest session returns the same membership",
+  );
+  const { count: guestMembershipCount } = await admin
+    .from("room_participants")
+    .select("id", { count: "exact", head: true })
+    .eq("room_id", guestRoom.id)
+    .eq("user_id", anonymous.data.user.id)
+    .is("removed_at", null);
+  check(guestMembershipCount === 1, "guest reconnection never creates a duplicate identity");
 
   const { data: ownRoomRows } = await guestClient.from("rooms").select("id").eq("id", guestRoom.id);
   check(ownRoomRows?.length === 1, "guest can read their own room");
@@ -367,6 +664,7 @@ async function cleanup() {
         createdRoomIds.includes(room.id) ||
         room.name.startsWith("Integration") ||
         room.name.startsWith("Cancellation") ||
+        room.name.startsWith("Reconnect") ||
         room.name.startsWith("Guest Isolation"),
     )
     .map((room) => room.id);

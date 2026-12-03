@@ -22,6 +22,13 @@ if (!url || !serviceKey) {
   console.error("Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
   process.exit(1);
 }
+const isLocal = /^(https?:\/\/)?(127\.0\.0\.1|localhost)/.test(url);
+if (isLocal && serviceKey.startsWith("sb_secret_")) {
+  console.error(
+    "The local GoTrue Admin API requires the JWT SERVICE_ROLE_KEY from `npx supabase status`, not an sb_secret_ key.",
+  );
+  process.exit(1);
+}
 
 const admin = createClient(url, serviceKey, {
   auth: { autoRefreshToken: false, persistSession: false },

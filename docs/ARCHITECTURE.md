@@ -138,7 +138,9 @@ Migration adds these tables to `supabase_realtime`:
 - `rooms`, `room_participants`, `game_sessions`, `session_participants`,
   `game_rounds`, `game_transactions`, `settlements`, `settlement_transfers`.
 
-`RealtimeRefresh` subscribes with room/session filters and debounces `router.refresh()`. Postgres changes are filtered through RLS by Supabase Realtime, so a guest cannot receive another room's rows even if they guess the channel.
+`RoomConnectionProvider` subscribes with room/session filters and debounces `router.refresh()`. Postgres changes are filtered through RLS by Supabase Realtime, so a guest cannot receive another room's rows even if they guess the channel.
+
+The provider also owns explicit connection states, token re-authentication, bounded reconnect backoff, online/visibility resume handling, and authoritative resync. Financial mutations are disabled unless the state is `Connected`, and unknown transaction outcomes are reconciled by idempotency key. See [RECONNECTION.md](RECONNECTION.md).
 
 ## 8. Session lifecycle
 

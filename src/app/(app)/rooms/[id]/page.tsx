@@ -8,15 +8,17 @@ import {
   Hash,
   LockKeyhole,
   Play,
-  Radio,
   Settings2,
   Users,
 } from "lucide-react";
 
 import { CopyButton } from "@/components/copy-button";
 import { JoinRoomPanel } from "@/components/forms/join-room-panel";
-import { RealtimeRefresh } from "@/components/realtime-refresh";
 import { CloseRoomButton } from "@/components/room/close-room-button";
+import {
+  ConnectionStatus,
+  RoomConnectionProvider,
+} from "@/components/room/room-connection";
 import { ParticipantGrid } from "@/components/room/participant-grid";
 import { RoomSettingsDialog } from "@/components/room/room-settings-dialog";
 import { StartSessionDialog } from "@/components/room/start-session-dialog";
@@ -75,9 +77,8 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
   }));
 
   return (
+    <RoomConnectionProvider roomId={room.id}>
     <div className="space-y-6">
-      <RealtimeRefresh roomId={room.id} className="float-right" />
-
       <div>
         <Link
           href="/rooms"
@@ -103,9 +104,6 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
                   <LockKeyhole className="size-2.5" /> Password
                 </Badge>
               ) : null}
-              <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                <Radio className="size-3 text-success" /> synced live
-              </span>
             </div>
             <h1 className="mt-3 text-3xl font-bold tracking-tight">{room.name}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
@@ -129,6 +127,7 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <ConnectionStatus />
             {isOwner ? (
               <RoomSettingsDialog
                 roomId={room.id}
@@ -296,5 +295,6 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
         </aside>
       </div>
     </div>
+    </RoomConnectionProvider>
   );
 }

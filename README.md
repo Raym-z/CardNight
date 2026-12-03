@@ -7,6 +7,7 @@ No card dealing, no hand evaluation, no slot-machine gimmicks — just an honest
 ## Highlights
 
 - **Live zero-sum balances** across every phone at the table (Supabase Realtime).
+- **Reconnect-hardened realtime** with Connected / Reconnecting / Offline / Syncing states, token re-auth, resume resync, bounded backoff, manual recovery, and crash-safe idempotency recovery.
 - **Dealer rounds** that rotate without ever resetting session balances.
 - **Append-only ledger** with idempotent submissions and reversible corrections.
 - **Optimized debt settlement** using an exact minimum-transfer solver for groups up to 14, with a greedy fallback.
@@ -45,6 +46,11 @@ npm run dev                 # http://localhost:3000
 
 Then fill `.env.local` with the keys printed by `npx supabase status`.
 
+> For local development, use the **`ANON_KEY`** and **`SERVICE_ROLE_KEY`** JWT
+> values. The newer `sb_publishable_…` / `sb_secret_…` pair works for the
+> browser/PostgREST client, but the local GoTrue Admin API used by
+> `npm run seed` and the integration suite expects the JWT service-role key.
+
 > This repo's `supabase/config.jsonc` deliberately moves the local stack to
 > **54421 (API) / 54422 (DB) / 54423 (Studio) / 54424 (Mailpit)** so it can run
 > alongside other Supabase projects on the same machine.
@@ -63,6 +69,20 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<ANON_KEY>
 SUPABASE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY>
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
+
+### Hosted Supabase
+
+For a cloud project, link it and push migrations explicitly (the CLI defaults
+`db push` to the local stack):
+
+```bash
+npx supabase link --project-ref <project-ref>
+npx supabase db push --remote
+```
+
+Enable **Allow anonymous sign-ins** in the hosted Auth settings so guest room
+joining works. Set `NEXT_PUBLIC_SITE_URL` to the deployed URL so invitation links
+point at the right host.
 
 ### Demo data
 
@@ -102,7 +122,10 @@ Invitation URLs look like `http://localhost:3000/join/FRIYAY88`.
 
 The integration suite creates isolated test users and rooms, exercises every
 financial RPC (including negative amounts, duplicate submissions, reversals,
-completion, cancellation and guest RLS isolation), then deletes its data.
+completion, cancellation and guest RLS isolation), simulates missed realtime
+events and reconnects with simultaneous transactions, then deletes its data.
+See [docs/RECONNECTION.md](docs/RECONNECTION.md) for the connection state
+machine and recovery rules.
 
 ## Project structure
 
@@ -135,6 +158,7 @@ scripts/
 docs/
   ARCHITECTURE.md
   FINANCIAL-MODEL.md
+  RECONNECTION.md
 ```
 
 ## Financial model in one minute

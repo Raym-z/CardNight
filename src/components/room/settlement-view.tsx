@@ -16,6 +16,7 @@ import { toast } from "sonner";
 
 import { confirmTransferAction, markTransferPaidAction } from "@/app/actions/session";
 import { PlayerAvatar } from "@/components/player-avatar";
+import { useRoomConnection } from "@/components/room/room-connection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -38,6 +39,7 @@ export function SettlementView({
   currencySymbol: string;
 }) {
   const router = useRouter();
+  const { canMutate } = useRoomConnection();
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [debtFilter, setDebtFilter] = useState<DebtFilter>("all");
 
@@ -206,7 +208,8 @@ export function SettlementView({
                         size="sm"
                         variant="secondary"
                         onClick={() => markPaid(transfer.id)}
-                        disabled={pendingId === transfer.id}
+                        disabled={pendingId === transfer.id || !canMutate}
+                        title={!canMutate ? "Reconnect to update settlement status" : undefined}
                       >
                         {pendingId === transfer.id ? <Loader2 className="size-3.5 animate-spin" /> : null}
                         Mark as paid
@@ -215,7 +218,8 @@ export function SettlementView({
                       <Button
                         size="sm"
                         onClick={() => confirm(transfer.id)}
-                        disabled={pendingId === transfer.id}
+                        disabled={pendingId === transfer.id || !canMutate}
+                        title={!canMutate ? "Reconnect to update settlement status" : undefined}
                       >
                         {pendingId === transfer.id ? <Loader2 className="size-3.5 animate-spin" /> : null}
                         Confirm receipt

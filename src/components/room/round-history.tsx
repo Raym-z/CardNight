@@ -6,6 +6,7 @@ import { ChevronDown, Loader2, RotateCcw, Spade } from "lucide-react";
 import { toast } from "sonner";
 
 import { reverseTransactionAction } from "@/app/actions/session";
+import { useRoomConnection } from "@/components/room/room-connection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatCents } from "@/lib/finance/money";
@@ -27,6 +28,7 @@ export function RoundHistory({
   sessionActive: boolean;
 }) {
   const router = useRouter();
+  const { canMutate } = useRoomConnection();
   const [reversingId, setReversingId] = useState<string | null>(null);
 
   async function reverse(transaction: TransactionView) {
@@ -140,9 +142,9 @@ export function RoundHistory({
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            title="Reverse transaction"
                             aria-label="Reverse transaction"
-                            disabled={reversingId === transaction.id}
+                            disabled={reversingId === transaction.id || !canMutate}
+                            title={!canMutate ? "Reconnect to reverse transactions" : "Reverse transaction"}
                             onClick={() => reverse(transaction)}
                           >
                             {reversingId === transaction.id ? (
