@@ -25,6 +25,22 @@ export function parseAmountToCents(raw: string): number | null {
   return cents;
 }
 
+/**
+ * Parses a signed human amount into integer cents. Used for manual blackjack
+ * results, where zero, positive, and negative net amounts are all meaningful.
+ */
+export function parseSignedAmountToCents(raw: string): number | null {
+  const value = raw.trim();
+  if (!/^[+-]?\d{1,9}(?:\.\d{1,2})?$/.test(value)) return null;
+
+  const negative = value.startsWith("-");
+  const unsigned = value.replace(/^[+-]/, "");
+  const [whole, fraction = ""] = unsigned.split(".");
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  if (!Number.isSafeInteger(cents) || cents > MAX_AMOUNT_CENTS) return null;
+  return negative ? -cents : cents;
+}
+
 export function formatCents(cents: number, symbol = "$"): string {
   assertCents(cents);
   const absolute = Math.abs(cents);

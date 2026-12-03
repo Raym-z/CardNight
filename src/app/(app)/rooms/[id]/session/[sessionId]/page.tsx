@@ -14,14 +14,15 @@ import { Balance } from "@/components/balance";
 import { BalanceBoard } from "@/components/room/balance-board";
 import { CancelSessionDialog } from "@/components/room/cancel-session-dialog";
 import { DealerPanel } from "@/components/room/dealer-panel";
+import { DealerReviewPanel } from "@/components/room/dealer-review-panel";
 import { FinishSessionDialog } from "@/components/room/finish-session-dialog";
+import { PlayerRoundPanel } from "@/components/room/player-round-panel";
 import {
   ConnectionStatus,
   RoomConnectionProvider,
 } from "@/components/room/room-connection";
 import { RoundHistory } from "@/components/room/round-history";
 import { SettlementView } from "@/components/room/settlement-view";
-import { TransactionComposer } from "@/components/room/transaction-composer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
@@ -49,15 +50,19 @@ export default async function SessionPage({
     settlement,
     viewerSessionParticipantId,
     isOwner,
+    isDealer,
     canOperate,
   } = details;
 
   const isActive = session.status === "active";
   const isCompleted = session.status === "completed";
-  const dealerId = activeRound?.dealerSessionParticipantId ?? null;
   const viewerStanding = standings.find(
     (standing) => standing.sessionParticipantId === viewerSessionParticipantId,
   );
+  const viewerEntry =
+    activeRound?.entries.find(
+      (entry) => entry.sessionParticipantId === viewerSessionParticipantId,
+    ) ?? null;
   const totalMoved = standings
     .filter((standing) => standing.balanceCents > 0)
     .reduce((sum, standing) => sum + standing.balanceCents, 0);
@@ -171,35 +176,41 @@ export default async function SessionPage({
               sessionId={session.id}
               activeRound={activeRound}
               standings={standings}
-              canOperate={canOperate}
-              viewerSessionParticipantId={viewerSessionParticipantId}
               isOwner={isOwner}
+              isDealer={isDealer}
+              currencySymbol={room.currency_symbol}
               roundCount={rounds.length}
             />
 
-            {canOperate && activeRound ? (
-              <TransactionComposer
-                sessionId={session.id}
-                standings={standings}
+            {isDealer && activeRound ? (
+              <DealerReviewPanel
+                key={activeRound.id}
+                round={activeRound}
                 currencySymbol={room.currency_symbol}
-                viewerSessionParticipantId={viewerSessionParticipantId}
               />
-            ) : null}
-
-            {!canOperate ? (
+            ) : activeRound && viewerEntry ? (
+              <PlayerRoundPanel
+                key={`${viewerEntry.id}-${viewerEntry.revision}`}
+                round={activeRound}
+                entry={viewerEntry}
+                currencySymbol={room.currency_symbol}
+              />
+            ) : (
               <div className="flex items-start gap-2 rounded-xl border border-border/70 bg-white/[0.02] px-3.5 py-3 text-[11px] leading-relaxed text-muted-foreground">
                 <Info className="mt-0.5 size-3.5 shrink-0" />
                 {activeRound
-                  ? `${standings.find((standing) => standing.sessionParticipantId === dealerId)?.displayName ?? "The dealer"} is recording payments this round.`
-                  : "Waiting for a dealer to start the next round."}
+                  ? `${activeRound.dealerName} is running this round. Your seat is being prepared.`
+                  : isOwner
+                    ? "Assign a dealer to open the next round."
+                    : "Waiting for the owner to assign a dealer."}
               </div>
-            ) : null}
+            )}
 
             <BalanceBoard
               standings={standings}
               currencySymbol={room.currency_symbol}
               viewerSessionParticipantId={viewerSessionParticipantId}
-              dealerSessionParticipantId={dealerId}
+              dealerSessionParticipantId={activeRound?.dealerSessionParticipantId ?? null}
               showBuyIn={room.starting_balance_cents > 0}
             />
 
@@ -226,11 +237,11 @@ export default async function SessionPage({
               <ul className="mt-3 space-y-3 text-[11px] leading-relaxed text-muted-foreground">
                 <li className="flex gap-2">
                   <span className="mt-1.5 size-1 shrink-0 rounded-full bg-primary" />
-                  Record only who paid whom. The ledger keeps the sum at zero.
+                  Confirm your bet, then submit your hand result. The dealer verifies every result.
                 </li>
                 <li className="flex gap-2">
                   <span className="mt-1.5 size-1 shrink-0 rounded-full bg-muted-foreground" />
-                  The dealer controls entries. Pass the deal without resetting balances.
+                  Next Round writes only net results to the ledger. The dealer and limits carry over.
                 </li>
                 <li className="flex gap-2">
                   <span className="mt-1.5 size-1 shrink-0 rounded-full bg-muted-foreground" />
@@ -255,7 +266,7 @@ export default async function SessionPage({
                 <div className="flex justify-between gap-2">
                   <dt className="text-muted-foreground">Your role</dt>
                   <dd className="font-semibold">
-                    {isOwner ? "Host" : canOperate ? "Dealer" : "Player"}
+                    {isDealer ? "Dealer" : isOwner ? "Host" : "Player"}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">

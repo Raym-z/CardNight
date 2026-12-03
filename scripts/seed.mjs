@@ -372,32 +372,65 @@ async function seedActiveSession(room, participants) {
     seats.set(participant.id, seat);
   }
 
-  const round = assert(
+  const settledRound = assert(
     await admin
       .from("game_rounds")
       .insert({
         session_id: session.id,
         round_number: 1,
         dealer_participant_id: seats.get(participants[0].id).id,
-        status: "active",
+        status: "closed",
+        started_at: new Date(Date.now() - 70 * 60 * 1000).toISOString(),
+        ended_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+        finalized_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+        finalized_by: participants[0].id,
+        finalization_key: randomUUID(),
+        min_bet_cents: 500,
+        max_bet_cents: 10000,
         created_by: participants[0].id,
       })
       .select("*")
       .single(),
-    "active round",
+    "settled round",
   );
 
+  const results = [
+    { participant: participants[1], bet: 3000, result: "lose", net: -3000 },
+    { participant: participants[2], bet: 2000, result: "lose", net: -2000 },
+    { participant: participants[3], bet: 1000, result: "win", net: 1000 },
+  ];
+
+  for (const result of results) {
+    assert(
+      await admin.from("round_player_entries").insert({
+        round_id: settledRound.id,
+        session_id: session.id,
+        participant_id: seats.get(result.participant.id).id,
+        bet_cents: result.bet,
+        result_type: result.result,
+        net_cents: result.net,
+        status: "verified",
+        revision: 2,
+        bet_submitted_at: new Date(Date.now() - 69 * 60 * 1000).toISOString(),
+        result_submitted_at: new Date(Date.now() - 68 * 60 * 1000).toISOString(),
+        verified_at: new Date(Date.now() - 67 * 60 * 1000).toISOString(),
+        verified_by: participants[0].id,
+      }),
+      "settled round entry",
+    );
+  }
+
   const transactions = [
-    { from: participants[1], to: participants[0], amount: 3000, note: "Blackjack" },
-    { from: participants[2], to: participants[0], amount: 2000, note: "Blackjack" },
-    { from: participants[3], to: participants[1], amount: 1000, note: "Blackjack" },
+    { from: participants[1], to: participants[0], amount: 3000, note: "Blackjack R1: lose" },
+    { from: participants[2], to: participants[0], amount: 2000, note: "Blackjack R1: lose" },
+    { from: participants[0], to: participants[3], amount: 1000, note: "Blackjack R1: win" },
   ];
 
   for (const transaction of transactions) {
     assert(
       await admin.from("game_transactions").insert({
         session_id: session.id,
-        round_id: round.id,
+        round_id: settledRound.id,
         kind: "transfer",
         from_participant_id: seats.get(transaction.from.id).id,
         to_participant_id: seats.get(transaction.to.id).id,
@@ -409,6 +442,24 @@ async function seedActiveSession(room, participants) {
       "active transaction",
     );
   }
+
+  // A fresh round is already open, so the demo table can immediately take bets.
+  assert(
+    await admin
+      .from("game_rounds")
+      .insert({
+        session_id: session.id,
+        round_number: 2,
+        dealer_participant_id: seats.get(participants[0].id).id,
+        status: "active",
+        min_bet_cents: 500,
+        max_bet_cents: 10000,
+        created_by: participants[0].id,
+      })
+      .select("*")
+      .single(),
+    "active round",
+  );
 
   return session;
 }

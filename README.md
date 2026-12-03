@@ -8,14 +8,15 @@ No card dealing, no hand evaluation, no slot-machine gimmicks — just an honest
 
 - **Live zero-sum balances** across every phone at the table (Supabase Realtime).
 - **Reconnect-hardened realtime** with Connected / Reconnecting / Offline / Syncing states, token re-auth, resume resync, bounded backoff, manual recovery, and crash-safe idempotency recovery.
-- **Dealer rounds** that rotate without ever resetting session balances.
+- **Player-driven rounds** — each player submits their own bet and result; the dealer verifies, corrects, and advances the round.
+- **Dealer rounds** that carry the same dealer and bet limits forward without ever resetting session balances.
 - **Append-only ledger** with idempotent submissions and reversible corrections.
 - **Optimized debt settlement** using an exact minimum-transfer solver for groups up to 14, with a greedy fallback.
 - **Individual debts view** preserved alongside the optimized plan.
 - **Guest-first joining** — one tap, funny name, DiceBear avatar, no account.
 - **Registered identity** with unique display names, avatars, friendships, lifetime stats, and leaderboards.
-- **Full history** with round-by-round breakdowns and settlement status.
-- **Mobile-first active-session UI** with large touch targets and a two-step payment confirmation.
+- **Full history** with round-by-round bets, results, corrections, and settlement status.
+- **Mobile-first active-session UI** with large touch targets, one-tap result buttons, and dealer review.
 
 ## Stack
 
@@ -161,11 +162,22 @@ docs/
   RECONNECTION.md
 ```
 
+## Player-driven blackjack rounds
+
+1. The room owner assigns a dealer. The dealer sets a minimum and maximum bet; limits lock when the first bet is placed.
+2. Every other player confirms **their own** bet within those limits.
+3. Each player submits a result: **Win**, **Lose**, **Draw**, **Blackjack** (1.5× net profit), or a **manual net amount**.
+4. The dealer verifies each submission or corrects it. Corrections are auditable in round history.
+5. **Next Round** atomically writes one net ledger transfer per player, updates balances, closes the round, and opens a fresh round with the same dealer and limits. Pending entries block advancing unless the dealer explicitly overrides; overrides are marked **Not settled** and write no transaction.
+
+Only net results are recorded — the original stake is never a separate payment. Bet and result submissions use optimistic revision checks, and finalization is idempotent, so retries cannot double-count a round. A session cannot be finished while an unfinalized round still has bets or results; finalize the round (or explicitly override it) first.
+
 ## Financial model in one minute
 
 - Every amount is an **integer number of cents**. No floating point math anywhere.
 - A session starts at `0` net for every player. The room's optional “starting stack” is informational (a buy-in label) and never enters the zero-sum ledger.
 - A transaction is always a positive transfer `from → to`. One entry moves `−amount` and `+amount`; therefore `SUM(balances) = 0` by construction.
+- A finalized round creates one transfer per non-zero player net: a player win is paid by the dealer, and a player loss is paid to the dealer. The dealer’s balance is always the inverse of the combined player results.
 - Transactions are **append-only**. Corrections insert a reversal entry and mark the original reversed; nothing is overwritten.
 - Completed and cancelled sessions are immutable at the database level.
 - Settlement payments are tracked separately and **never** modify game balances.

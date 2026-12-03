@@ -6,12 +6,15 @@ import { ChevronDown, Loader2, RotateCcw, Spade } from "lucide-react";
 import { toast } from "sonner";
 
 import { reverseTransactionAction } from "@/app/actions/session";
+import { PlayerAvatar } from "@/components/player-avatar";
+import { RoundEntryStatusBadge } from "@/components/room/round-status";
 import { useRoomConnection } from "@/components/room/room-connection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatCents } from "@/lib/finance/money";
+import { formatCents, formatSignedCents } from "@/lib/finance/money";
+import { resultLabel } from "@/lib/finance/blackjack";
 import type { RoundView, TransactionView } from "@/lib/data/rooms";
-import { formatTime } from "@/lib/format";
+import { formatTime, pluralize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function RoundHistory({
@@ -68,6 +71,7 @@ export function RoundHistory({
         const roundTransactions = transactions.filter(
           (transaction) => transaction.roundId === round.id,
         );
+        const hasEntries = round.entries.length > 0;
         return (
           <details
             key={round.id}
@@ -79,13 +83,17 @@ export function RoundHistory({
                 <Spade className="size-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 text-[13px] font-semibold">
+                <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
                   Round {round.roundNumber}
                   {round.status === "active" ? <Badge variant="live">Active</Badge> : null}
+                  {round.finalizedAt ? <Badge variant="success">Settled</Badge> : null}
                 </p>
                 <p className="truncate text-[10px] text-muted-foreground" suppressHydrationWarning>
-                  {round.dealerName} dealing · {round.transactionCount}{" "}
-                  {round.transactionCount === 1 ? "entry" : "entries"} · {formatTime(round.startedAt)}
+                  {round.dealerName} dealing ·{" "}
+                  {hasEntries ? `${pluralize(round.entries.length, "player")} · ` : ""}
+                  {formatCents(round.minBetCents, currencySymbol)}–
+                  {formatCents(round.maxBetCents, currencySymbol)} ·{" "}
+                  {formatTime(round.startedAt)}
                   {round.endedAt ? `–${formatTime(round.endedAt)}` : ""}
                 </p>
               </div>
@@ -93,9 +101,71 @@ export function RoundHistory({
             </summary>
 
             <div className="border-t border-border/60">
+              {hasEntries ? (
+                <div className="divide-y divide-border/50 border-b border-border/50">
+                  {round.entries.map((entry) => (
+                    <div key={entry.id} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
+                      <PlayerAvatar name={entry.displayName} src={entry.avatarUrl} size="xs" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-semibold">{entry.displayName}</p>
+                        <p className="truncate text-[10px] text-muted-foreground">
+                          {entry.betCents === null
+                            ? "No bet"
+                            : `Bet ${formatCents(entry.betCents, currencySymbol)}`}
+                          {entry.resultType ? ` · ${resultLabel(entry.resultType)}` : ""}
+                          {entry.verifiedByName ? ` · ${entry.verifiedByName}` : ""}
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          "numeral text-xs font-bold",
+                          (entry.netCents ?? 0) > 0
+                            ? "text-success"
+                            : (entry.netCents ?? 0) < 0
+                              ? "text-danger"
+                              : "text-muted-foreground",
+                        )}
+                      >
+                        {entry.netCents === null
+                          ? "—"
+                          : formatSignedCents(entry.netCents, currencySymbol)}
+                      </span>
+                      <RoundEntryStatusBadge status={entry.status} />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
+              {round.corrections.length > 0 ? (
+                <div className="border-b border-border/50 bg-gold/[0.025] px-4 py-2.5 sm:px-5">
+                  <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-gold">
+                    Dealer corrections
+                  </p>
+                  <div className="mt-1.5 space-y-1">
+                    {round.corrections.map((correction) => (
+                      <p key={correction.id} className="text-[10px] leading-relaxed text-muted-foreground">
+                        <span className="font-semibold text-foreground">
+                          {correction.participantName}
+                        </span>{" "}
+                        {resultLabel(correction.previousResultType)}
+                        {correction.previousNetCents !== null
+                          ? ` (${formatSignedCents(correction.previousNetCents, currencySymbol)})`
+                          : ""}{" "}
+                        → {resultLabel(correction.newResultType)} (
+                        {formatSignedCents(correction.newNetCents, currencySymbol)}) ·{" "}
+                        {correction.reason}
+                        {correction.correctedByName ? ` · ${correction.correctedByName}` : ""}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
               {roundTransactions.length === 0 ? (
                 <p className="px-5 py-4 text-[11px] text-muted-foreground">
-                  No payments recorded in this round yet.
+                  {round.status === "active"
+                    ? "No ledger entries yet. Balances update when the dealer starts the next round."
+                    : "No ledger entries recorded in this round."}
                 </p>
               ) : (
                 <div className="divide-y divide-border/50">

@@ -6,6 +6,7 @@ import {
   formatSignedCents,
   MoneyError,
   parseAmountToCents,
+  parseSignedAmountToCents,
   assertCents,
 } from "@/lib/finance/money";
 
@@ -32,6 +33,23 @@ describe("parseAmountToCents", () => {
     expect(parseAmountToCents("abc")).toBeNull();
     expect(parseAmountToCents("1,000")).toBeNull();
     expect(parseAmountToCents("100000000.01")).toBeNull();
+  });
+});
+
+describe("parseSignedAmountToCents", () => {
+  it("parses positive, negative, zero, and signed decimal amounts", () => {
+    expect(parseSignedAmountToCents("35")).toBe(3500);
+    expect(parseSignedAmountToCents("+35")).toBe(3500);
+    expect(parseSignedAmountToCents("-10")).toBe(-1000);
+    expect(parseSignedAmountToCents("-0.01")).toBe(-1);
+    expect(parseSignedAmountToCents("0")).toBe(0);
+    expect(parseSignedAmountToCents("0.00")).toBe(0);
+  });
+
+  it("rejects malformed or excessive signed amounts", () => {
+    expect(parseSignedAmountToCents("abc")).toBeNull();
+    expect(parseSignedAmountToCents("1.234")).toBeNull();
+    expect(parseSignedAmountToCents("100000000.01")).toBeNull();
   });
 });
 

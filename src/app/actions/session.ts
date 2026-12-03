@@ -19,11 +19,17 @@ import {
   validateTransfersAgainstBalances,
   type LedgerEntry,
 } from "@/lib/finance/settlement";
-import { parseAmountToCents } from "@/lib/finance/money";
+import { parseAmountToCents, parseSignedAmountToCents } from "@/lib/finance/money";
 import {
+  correctRoundEntrySchema,
+  finalizeRoundSchema,
   resolveTransactionSchema,
   reverseTransactionSchema,
+  roundBetLimitsSchema,
+  submitRoundBetSchema,
+  submitRoundResultSchema,
   transactionSchema,
+  verifyRoundEntrySchema,
 } from "@/lib/validation";
 
 export async function recordTransactionAction(
@@ -131,6 +137,141 @@ export async function endRoundAction(sessionId: string): Promise<ActionResult> {
   const { error } = await supabase.rpc("end_dealer_round", { p_session_id: sessionId });
   if (error) return { ok: false, error: errorMessage(error) };
   return { ok: true };
+}
+
+export async function setRoundBetLimitsAction(input: unknown): Promise<ActionResult> {
+  await requireUser();
+  const parsed = roundBetLimitsSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+
+  const minCents = parseAmountToCents(parsed.data.minAmount);
+  const maxCents = parseAmountToCents(parsed.data.maxAmount);
+  if (!minCents) return { ok: false, error: "Enter a minimum bet greater than zero" };
+  if (!maxCents) return { ok: false, error: "Enter a maximum bet greater than zero" };
+  if (maxCents < minCents) {
+    return { ok: false, error: "Maximum bet must be at least the minimum" };
+  }
+
+  const { supabase } = await getAuthContext();
+  const { error } = await supabase.rpc("set_round_bet_limits", {
+    p_round_id: parsed.data.roundId,
+    p_min_bet_cents: minCents,
+    p_max_bet_cents: maxCents,
+  });
+  if (error) return { ok: false, error: errorMessage(error) };
+  return { ok: true };
+}
+
+export async function submitRoundBetAction(
+  input: unknown,
+): Promise<ActionResult<{ revision: number }>> {
+  await requireUser();
+  const parsed = submitRoundBetSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+
+  const betCents = parseAmountToCents(parsed.data.amount);
+  if (!betCents) return { ok: false, error: "Enter a bet greater than zero" };
+
+  const { supabase } = await getAuthContext();
+  const { data, error } = await supabase.rpc("submit_round_bet", {
+    p_entry_id: parsed.data.entryId,
+    p_bet_cents: betCents,
+    p_expected_revision: parsed.data.expectedRevision,
+  });
+  if (error || !data) return { ok: false, error: errorMessage(error) };
+  return { ok: true, revision: data.revision };
+}
+
+export async function submitRoundResultAction(
+  input: unknown,
+): Promise<ActionResult<{ revision: number }>> {
+  await requireUser();
+  const parsed = submitRoundResultSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+
+  let manualCents: number | null = null;
+  if (parsed.data.resultType === "manual") {
+    manualCents = parseSignedAmountToCents(parsed.data.manualAmount ?? "");
+    if (manualCents === null) {
+      return { ok: false, error: "Enter a valid manual net amount" };
+    }
+  }
+
+  const { supabase } = await getAuthContext();
+  const { data, error } = await supabase.rpc("submit_round_result", {
+    p_entry_id: parsed.data.entryId,
+    p_result_type: parsed.data.resultType,
+    p_manual_net_cents: manualCents ?? undefined,
+    p_expected_revision: parsed.data.expectedRevision,
+  });
+  if (error || !data) return { ok: false, error: errorMessage(error) };
+  return { ok: true, revision: data.revision };
+}
+
+export async function verifyRoundEntryAction(input: unknown): Promise<ActionResult> {
+  await requireUser();
+  const parsed = verifyRoundEntrySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+
+  const { supabase } = await getAuthContext();
+  const { error } = await supabase.rpc("verify_round_entry", {
+    p_entry_id: parsed.data.entryId,
+    p_expected_revision: parsed.data.expectedRevision,
+  });
+  if (error) return { ok: false, error: errorMessage(error) };
+  return { ok: true };
+}
+
+export async function verifyAllRoundResultsAction(roundId: string): Promise<ActionResult<{ count: number }>> {
+  await requireUser();
+  const { supabase } = await getAuthContext();
+  const { data, error } = await supabase.rpc("verify_all_round_results", { p_round_id: roundId });
+  if (error) return { ok: false, error: errorMessage(error) };
+  return { ok: true, count: data ?? 0 };
+}
+
+export async function correctRoundEntryAction(
+  input: unknown,
+): Promise<ActionResult<{ revision: number }>> {
+  await requireUser();
+  const parsed = correctRoundEntrySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+
+  let manualCents: number | null = null;
+  if (parsed.data.resultType === "manual") {
+    manualCents = parseSignedAmountToCents(parsed.data.manualAmount ?? "");
+    if (manualCents === null) {
+      return { ok: false, error: "Enter a valid manual net amount" };
+    }
+  }
+
+  const { supabase } = await getAuthContext();
+  const { data, error } = await supabase.rpc("correct_round_entry", {
+    p_entry_id: parsed.data.entryId,
+    p_result_type: parsed.data.resultType,
+    p_manual_net_cents: manualCents ?? undefined,
+    p_reason: parsed.data.reason ?? undefined,
+    p_expected_revision: parsed.data.expectedRevision,
+  });
+  if (error || !data) return { ok: false, error: errorMessage(error) };
+  return { ok: true, revision: data.revision };
+}
+
+export async function finalizeRoundAction(
+  input: unknown,
+): Promise<ActionResult<{ nextRoundId: string }>> {
+  await requireUser();
+  const parsed = finalizeRoundSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
+
+  const { supabase } = await getAuthContext();
+  const { data, error } = await supabase.rpc("finalize_blackjack_round", {
+    p_round_id: parsed.data.roundId,
+    p_idempotency_key: parsed.data.idempotencyKey,
+    p_allow_incomplete: parsed.data.allowIncomplete,
+  });
+  if (error || !data) return { ok: false, error: errorMessage(error) };
+  return { ok: true, nextRoundId: data };
 }
 
 export async function cancelSessionAction(sessionId: string): Promise<ActionResult> {

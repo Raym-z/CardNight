@@ -652,6 +652,472 @@ async function main() {
   const { data: outsiderRows } = await outsider.client.from("rooms").select("id").eq("id", room.id);
   check(outsiderRows?.length === 0, "non-member cannot read a private room");
 
+  // -------------------------------------------------------------------------
+  // Player-driven blackjack rounds
+  // -------------------------------------------------------------------------
+  console.log("\n  Player-driven blackjack rounds");
+
+  const bjDealer = await createUser("bjdealer");
+  const bjOne = await createUser("bjone");
+  const bjTwo = await createUser("bjtwo");
+  const bjThree = await createUser("bjthree");
+
+  const bjRoom = await createRoom(bjDealer.client, "Integration Blackjack Round Table");
+  for (const [label, player] of [
+    ["first player", bjOne],
+    ["second player", bjTwo],
+  ]) {
+    expectOk(
+      await admin.rpc("join_room_as_user", {
+        p_room_id: bjRoom.id,
+        p_user_id: player.id,
+        p_is_guest: false,
+        p_guest_name: null,
+        p_guest_avatar: null,
+      }),
+      `${label} joins blackjack room`,
+    );
+  }
+
+  const bjDealerP = await participantFor(bjRoom.id, bjDealer.id);
+  const bjOneP = await participantFor(bjRoom.id, bjOne.id);
+  const bjTwoP = await participantFor(bjRoom.id, bjTwo.id);
+
+  const bjSessionId = expectOk(
+    await bjDealer.client.rpc("start_session", {
+      p_room_id: bjRoom.id,
+      p_dealer_participant_id: bjDealerP.id,
+    }),
+    "owner starts player-driven session",
+  );
+
+  const { data: bjSeats } = await admin
+    .from("session_participants")
+    .select("*")
+    .eq("session_id", bjSessionId);
+  const bjDealerSeat = bjSeats.find((seat) => seat.participant_id === bjDealerP.id);
+  const bjOneSeat = bjSeats.find((seat) => seat.participant_id === bjOneP.id);
+  const bjTwoSeat = bjSeats.find((seat) => seat.participant_id === bjTwoP.id);
+
+  const { data: bjRound } = await admin
+    .from("game_rounds")
+    .select("*")
+    .eq("session_id", bjSessionId)
+    .eq("status", "active")
+    .single();
+  const { data: bjEntries } = await admin
+    .from("round_player_entries")
+    .select("*")
+    .eq("round_id", bjRound.id);
+  check(
+    bjEntries.length === 2 &&
+      bjEntries.every((entry) => entry.status === "awaiting_bet"),
+    "round entries are created for every non-dealer",
+  );
+
+  const entryFor = (rows, seatId) => rows.find((entry) => entry.participant_id === seatId);
+
+  expectOk(
+    await bjDealer.client.rpc("set_round_bet_limits", {
+      p_round_id: bjRound.id,
+      p_min_bet_cents: 500,
+      p_max_bet_cents: 10000,
+    }),
+    "dealer sets the table limits",
+  );
+
+  expectError(
+    await bjOne.client.rpc("submit_round_bet", {
+      p_entry_id: entryFor(bjEntries, bjOneSeat.id).id,
+      p_bet_cents: 100,
+      p_expected_revision: 0,
+    }),
+    "bet below the minimum",
+  );
+  expectError(
+    await bjOne.client.rpc("submit_round_bet", {
+      p_entry_id: entryFor(bjEntries, bjOneSeat.id).id,
+      p_bet_cents: 10001,
+      p_expected_revision: 0,
+    }),
+    "bet above the maximum",
+  );
+  expectError(
+    await bjOne.client.rpc("submit_round_bet", {
+      p_entry_id: entryFor(bjEntries, bjOneSeat.id).id,
+      p_bet_cents: 0,
+      p_expected_revision: 0,
+    }),
+    "zero bet",
+  );
+  expectError(
+    await bjOne.client.rpc("submit_round_bet", {
+      p_entry_id: entryFor(bjEntries, bjOneSeat.id).id,
+      p_bet_cents: -500,
+      p_expected_revision: 0,
+    }),
+    "negative bet",
+  );
+  expectError(
+    await bjTwo.client.rpc("submit_round_bet", {
+      p_entry_id: entryFor(bjEntries, bjOneSeat.id).id,
+      p_bet_cents: 2000,
+      p_expected_revision: 0,
+    }),
+    "another player's bet",
+  );
+  expectError(
+    await bjDealer.client.rpc("submit_round_bet", {
+      p_entry_id: entryFor(bjEntries, bjOneSeat.id).id,
+      p_bet_cents: 2000,
+      p_expected_revision: 0,
+    }),
+    "dealer attempting a player bet",
+  );
+
+  expectOk(
+    await bjOne.client.rpc("submit_round_bet", {
+      p_entry_id: entryFor(bjEntries, bjOneSeat.id).id,
+      p_bet_cents: 2000,
+      p_expected_revision: 0,
+    }),
+    "player confirms a valid bet",
+  );
+  expectOk(
+    await bjTwo.client.rpc("submit_round_bet", {
+      p_entry_id: entryFor(bjEntries, bjTwoSeat.id).id,
+      p_bet_cents: 5000,
+      p_expected_revision: 0,
+    }),
+    "second player confirms a valid bet",
+  );
+  expectError(
+    await bjDealer.client.rpc("set_round_bet_limits", {
+      p_round_id: bjRound.id,
+      p_min_bet_cents: 1000,
+      p_max_bet_cents: 20000,
+    }),
+    "bet limits lock after the first bet",
+  );
+
+  const { data: entriesAfterBets } = await admin
+    .from("round_player_entries")
+    .select("*")
+    .eq("round_id", bjRound.id);
+  const bjOneEntry = entryFor(entriesAfterBets, bjOneSeat.id);
+  const bjTwoEntry = entryFor(entriesAfterBets, bjTwoSeat.id);
+
+  expectOk(
+    await bjOne.client.rpc("submit_round_result", {
+      p_entry_id: bjOneEntry.id,
+      p_result_type: "blackjack",
+      p_manual_net_cents: null,
+      p_expected_revision: bjOneEntry.revision,
+    }),
+    "player submits a blackjack result",
+  );
+  expectOk(
+    await bjTwo.client.rpc("submit_round_result", {
+      p_entry_id: bjTwoEntry.id,
+      p_result_type: "lose",
+      p_manual_net_cents: null,
+      p_expected_revision: bjTwoEntry.revision,
+    }),
+    "player submits a loss",
+  );
+
+  const { data: entriesAfterResults } = await admin
+    .from("round_player_entries")
+    .select("*")
+    .eq("round_id", bjRound.id);
+  const bjOneResult = entryFor(entriesAfterResults, bjOneSeat.id);
+  const bjTwoResult = entryFor(entriesAfterResults, bjTwoSeat.id);
+  check(
+    Number(bjOneResult.net_cents) === 3000,
+    "blackjack calculates a 1.5x net profit",
+  );
+  check(Number(bjTwoResult.net_cents) === -5000, "lose calculates a 1x net loss");
+
+  expectError(
+    await bjOne.client.rpc("verify_round_entry", {
+      p_entry_id: bjOneResult.id,
+      p_expected_revision: bjOneResult.revision,
+    }),
+    "player verifying their own result",
+  );
+  expectOk(
+    await bjDealer.client.rpc("verify_round_entry", {
+      p_entry_id: bjOneResult.id,
+      p_expected_revision: bjOneResult.revision,
+    }),
+    "dealer verifies a submitted result",
+  );
+  expectError(
+    await bjOne.client.rpc("submit_round_result", {
+      p_entry_id: bjOneResult.id,
+      p_result_type: "lose",
+      p_manual_net_cents: null,
+      p_expected_revision: bjOneResult.revision + 1,
+    }),
+    "player modifying a verified result",
+  );
+  expectOk(
+    await bjDealer.client.rpc("correct_round_entry", {
+      p_entry_id: bjTwoResult.id,
+      p_result_type: "win",
+      p_manual_net_cents: null,
+      p_reason: "Integration correction",
+      p_expected_revision: bjTwoResult.revision,
+    }),
+    "dealer corrects a submitted result",
+  );
+  const { data: corrections } = await admin
+    .from("round_entry_corrections")
+    .select("*")
+    .eq("round_id", bjRound.id);
+  check(
+    corrections.length === 1 && Number(corrections[0].new_net_cents) === 5000,
+    "dealer correction is recorded in the audit history",
+  );
+
+  // A player joining mid-round receives an entry and must be resolved before
+  // the dealer can advance.
+  expectOk(
+    await admin.rpc("join_room_as_user", {
+      p_room_id: bjRoom.id,
+      p_user_id: bjThree.id,
+      p_is_guest: false,
+      p_guest_name: null,
+      p_guest_avatar: null,
+    }),
+    "third player joins during the round",
+  );
+  const bjThreeP = await participantFor(bjRoom.id, bjThree.id);
+  const { data: bjThreeSeats } = await admin
+    .from("session_participants")
+    .select("*")
+    .eq("session_id", bjSessionId)
+    .eq("participant_id", bjThreeP.id);
+  const bjThreeSeat = bjThreeSeats[0];
+  const { data: entriesWithLateJoin } = await admin
+    .from("round_player_entries")
+    .select("*")
+    .eq("round_id", bjRound.id);
+  check(
+    Boolean(entryFor(entriesWithLateJoin, bjThreeSeat.id)),
+    "late joiner receives a round entry",
+  );
+
+  expectError(
+    await bjDealer.client.rpc("assign_dealer", {
+      p_session_id: bjSessionId,
+      p_dealer_participant_id: bjOneSeat.id,
+    }),
+    "dealer change while the round has bets",
+  );
+  expectError(
+    await bjDealer.client.rpc("finalize_blackjack_round", {
+      p_round_id: bjRound.id,
+      p_idempotency_key: randomUUID(),
+      p_allow_incomplete: false,
+    }),
+    "finalize with an unresolved player",
+  );
+
+  const bjThreeEntry = entryFor(entriesWithLateJoin, bjThreeSeat.id);
+  expectOk(
+    await bjThree.client.rpc("submit_round_bet", {
+      p_entry_id: bjThreeEntry.id,
+      p_bet_cents: 1000,
+      p_expected_revision: bjThreeEntry.revision,
+    }),
+    "late joiner confirms a bet",
+  );
+  const { data: entriesBeforeManual } = await admin
+    .from("round_player_entries")
+    .select("*")
+    .eq("id", bjThreeEntry.id)
+    .single();
+  expectOk(
+    await bjThree.client.rpc("submit_round_result", {
+      p_entry_id: entriesBeforeManual.id,
+      p_result_type: "manual",
+      p_manual_net_cents: -1000,
+      p_expected_revision: entriesBeforeManual.revision,
+    }),
+    "player submits a manual negative result",
+  );
+  const { data: lateResult } = await admin
+    .from("round_player_entries")
+    .select("*")
+    .eq("id", bjThreeEntry.id)
+    .single();
+  expectOk(
+    await bjDealer.client.rpc("verify_round_entry", {
+      p_entry_id: lateResult.id,
+      p_expected_revision: lateResult.revision,
+    }),
+    "dealer verifies the late result",
+  );
+
+  expectError(
+    await bjDealer.client.rpc("complete_session", {
+      p_session_id: bjSessionId,
+      p_optimized_transfers: [],
+      p_individual_debts: [],
+    }),
+    "finishing a session with an unsettled active round",
+  );
+
+  const finalizationKey = randomUUID();
+  const nextRoundId = expectOk(
+    await bjDealer.client.rpc("finalize_blackjack_round", {
+      p_round_id: bjRound.id,
+      p_idempotency_key: finalizationKey,
+      p_allow_incomplete: false,
+    }),
+    "dealer finalizes the round and opens the next",
+  );
+
+  const { data: bjTransactions } = await admin
+    .from("game_transactions")
+    .select("*")
+    .eq("round_id", bjRound.id)
+    .order("amount_cents");
+  check(bjTransactions.length === 3, "one net ledger transaction per non-zero player");
+  check(
+    bjTransactions.every((transaction) => Number(transaction.amount_cents) > 0),
+    "finalized ledger entries never record the original bet",
+  );
+  const { data: bjBalances } = await admin
+    .from("v_session_balances")
+    .select("*")
+    .eq("session_id", bjSessionId);
+  check(
+    bjBalances.reduce((sum, row) => sum + Number(row.balance_cents), 0) === 0,
+    "finalized round keeps the zero-sum invariant",
+  );
+  const dealerBalance = bjBalances.find(
+    (row) => row.session_participant_id === bjDealerSeat.id,
+  );
+  check(
+    Number(dealerBalance.balance_cents) === -7000,
+    "dealer balance is the inverse of all player results",
+  );
+
+  const replayRoundId = expectOk(
+    await bjDealer.client.rpc("finalize_blackjack_round", {
+      p_round_id: bjRound.id,
+      p_idempotency_key: finalizationKey,
+      p_allow_incomplete: false,
+    }),
+    "finalization replay is idempotent",
+  );
+  check(replayRoundId === nextRoundId, "replaying finalization returns the same next round");
+  const { count: bjTransactionCount } = await admin
+    .from("game_transactions")
+    .select("id", { count: "exact", head: true })
+    .eq("round_id", bjRound.id);
+  check(bjTransactionCount === 3, "finalization replay does not duplicate ledger entries");
+  expectError(
+    await bjDealer.client.rpc("finalize_blackjack_round", {
+      p_round_id: bjRound.id,
+      p_idempotency_key: randomUUID(),
+      p_allow_incomplete: false,
+    }),
+    "finalizing the same round twice with a new key",
+  );
+
+  const { data: bjNextRound } = await admin
+    .from("game_rounds")
+    .select("*")
+    .eq("id", nextRoundId)
+    .single();
+  check(
+    bjNextRound.dealer_participant_id === bjDealerSeat.id,
+    "the dealer persists into the next round",
+  );
+  check(
+    Number(bjNextRound.min_bet_cents) === 500 && Number(bjNextRound.max_bet_cents) === 10000,
+    "bet limits persist into the next round",
+  );
+  const { data: nextEntries } = await admin
+    .from("round_player_entries")
+    .select("*")
+    .eq("round_id", nextRoundId);
+  check(
+    nextEntries.length === 3 && nextEntries.every((entry) => entry.status === "awaiting_bet"),
+    "the next round starts with fresh player entries",
+  );
+
+  // The owner can change the dealer only between rounds. The new dealer must
+  // not receive a player entry.
+  expectError(
+    await bjOne.client.rpc("assign_dealer", {
+      p_session_id: bjSessionId,
+      p_dealer_participant_id: bjOneSeat.id,
+    }),
+    "non-owner changing the dealer",
+  );
+  expectOk(
+    await bjDealer.client.rpc("assign_dealer", {
+      p_session_id: bjSessionId,
+      p_dealer_participant_id: bjOneSeat.id,
+    }),
+    "owner changes the dealer between rounds",
+  );
+  const { data: afterDealerChange } = await admin
+    .from("game_rounds")
+    .select("*")
+    .eq("session_id", bjSessionId)
+    .eq("status", "active")
+    .single();
+  check(
+    afterDealerChange.dealer_participant_id === bjOneSeat.id,
+    "new dealer is active for the fresh round",
+  );
+  const { data: dealerChangeEntries } = await admin
+    .from("round_player_entries")
+    .select("*")
+    .eq("round_id", afterDealerChange.id);
+  check(
+    !entryFor(dealerChangeEntries, bjOneSeat.id) &&
+      Boolean(entryFor(dealerChangeEntries, bjDealerSeat.id)),
+    "the dealer never receives a player entry",
+  );
+
+  // Realtime invalidates the page when a player submits a bet.
+  let roundEntryEvents = 0;
+  const roundEntryChannel = bjTwo.client
+    .channel(`round-entry-${Date.now()}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "UPDATE",
+        schema: "public",
+        table: "round_player_entries",
+        filter: `session_id=eq.${bjSessionId}`,
+      },
+      () => {
+        roundEntryEvents += 1;
+      },
+    );
+  await waitForSubscription(roundEntryChannel, "round entry subscription");
+  const bjTwoNextEntry = entryFor(dealerChangeEntries, bjTwoSeat.id);
+  expectOk(
+    await bjTwo.client.rpc("submit_round_bet", {
+      p_entry_id: bjTwoNextEntry.id,
+      p_bet_cents: 1500,
+      p_expected_revision: bjTwoNextEntry.revision,
+    }),
+    "bet submitted after the dealer change",
+  );
+  check(
+    await waitFor(() => roundEntryEvents >= 1, "round entry realtime event", 15_000),
+    "Realtime publishes round-entry updates",
+  );
+  await bjTwo.client.removeChannel(roundEntryChannel);
+
   console.log(`\n${failures === 0 ? "All integration checks passed." : `${failures} check(s) failed.`}\n`);
   if (failures > 0) process.exitCode = 1;
 }

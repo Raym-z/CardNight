@@ -1,4 +1,4 @@
-﻿
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
@@ -101,14 +101,14 @@ isOneToOne: false
                   ]
                 },"game_rounds": {
                   Row: {
-                    "created_by": string | null,"dealer_participant_id": string,"ended_at": string | null,"id": string,"round_number": number,"session_id": string,"started_at": string,"status": Database["public"]['Enums']["round_status"]
+                    "betting_locked_at": string | null,"created_by": string | null,"dealer_participant_id": string,"ended_at": string | null,"finalization_key": string | null,"finalized_at": string | null,"finalized_by": string | null,"id": string,"max_bet_cents": number,"min_bet_cents": number,"next_round_id": string | null,"round_number": number,"session_id": string,"started_at": string,"status": Database["public"]['Enums']["round_status"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_by"?: string | null,"dealer_participant_id": string,"ended_at"?: string | null,"id"?: string,"round_number": number,"session_id": string,"started_at"?: string,"status"?: Database["public"]['Enums']["round_status"]
+                    "betting_locked_at"?: string | null,"created_by"?: string | null,"dealer_participant_id": string,"ended_at"?: string | null,"finalization_key"?: string | null,"finalized_at"?: string | null,"finalized_by"?: string | null,"id"?: string,"max_bet_cents"?: number,"min_bet_cents"?: number,"next_round_id"?: string | null,"round_number": number,"session_id": string,"started_at"?: string,"status"?: Database["public"]['Enums']["round_status"]
                   }
                   Update: {
-                    "created_by"?: string | null,"dealer_participant_id"?: string,"ended_at"?: string | null,"id"?: string,"round_number"?: number,"session_id"?: string,"started_at"?: string,"status"?: Database["public"]['Enums']["round_status"]
+                    "betting_locked_at"?: string | null,"created_by"?: string | null,"dealer_participant_id"?: string,"ended_at"?: string | null,"finalization_key"?: string | null,"finalized_at"?: string | null,"finalized_by"?: string | null,"id"?: string,"max_bet_cents"?: number,"min_bet_cents"?: number,"next_round_id"?: string | null,"round_number"?: number,"session_id"?: string,"started_at"?: string,"status"?: Database["public"]['Enums']["round_status"]
                   }
                   Relationships: [
                     {
@@ -135,6 +135,18 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "v_session_standings"
       referencedColumns: ["session_participant_id"]
+    },{
+      foreignKeyName: "game_rounds_finalized_by_fkey"
+      columns: ["finalized_by"]
+isOneToOne: false
+      referencedRelation: "room_participants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "game_rounds_next_round_id_fkey"
+      columns: ["next_round_id"]
+isOneToOne: false
+      referencedRelation: "game_rounds"
+      referencedColumns: ["id"]
     },{
       foreignKeyName: "game_rounds_session_id_fkey"
       columns: ["session_id"]
@@ -347,6 +359,88 @@ isOneToOne: false
       referencedColumns: ["user_id"]
     }
                   ]
+                },"round_entry_corrections": {
+                  Row: {
+                    "corrected_by": string | null,"created_at": string,"entry_id": string,"id": string,"new_manual_net_cents": number | null,"new_net_cents": number,"new_result_type": Database["public"]['Enums']["round_result_type"],"previous_manual_net_cents": number | null,"previous_net_cents": number | null,"previous_result_type": Database["public"]['Enums']["round_result_type"] | null,"previous_status": Database["public"]['Enums']["round_entry_status"] | null,"reason": string,"round_id": string,"session_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "corrected_by"?: string | null,"created_at"?: string,"entry_id": string,"id"?: string,"new_manual_net_cents"?: number | null,"new_net_cents": number,"new_result_type": Database["public"]['Enums']["round_result_type"],"previous_manual_net_cents"?: number | null,"previous_net_cents"?: number | null,"previous_result_type"?: Database["public"]['Enums']["round_result_type"] | null,"previous_status"?: Database["public"]['Enums']["round_entry_status"] | null,"reason"?: string,"round_id": string,"session_id": string
+                  }
+                  Update: {
+                    "corrected_by"?: string | null,"created_at"?: string,"entry_id"?: string,"id"?: string,"new_manual_net_cents"?: number | null,"new_net_cents"?: number,"new_result_type"?: Database["public"]['Enums']["round_result_type"],"previous_manual_net_cents"?: number | null,"previous_net_cents"?: number | null,"previous_result_type"?: Database["public"]['Enums']["round_result_type"] | null,"previous_status"?: Database["public"]['Enums']["round_entry_status"] | null,"reason"?: string,"round_id"?: string,"session_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "round_entry_corrections_corrected_by_fkey"
+      columns: ["corrected_by"]
+isOneToOne: false
+      referencedRelation: "room_participants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "round_entry_corrections_entry_id_fkey"
+      columns: ["entry_id"]
+isOneToOne: false
+      referencedRelation: "round_player_entries"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "round_entry_corrections_round_id_fkey"
+      columns: ["round_id"]
+isOneToOne: false
+      referencedRelation: "game_rounds"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "round_entry_corrections_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "game_sessions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"round_player_entries": {
+                  Row: {
+                    "bet_cents": number | null,"bet_submitted_at": string | null,"created_at": string,"id": string,"manual_net_cents": number | null,"net_cents": number | null,"participant_id": string,"result_submitted_at": string | null,"result_type": Database["public"]['Enums']["round_result_type"] | null,"revision": number,"round_id": string,"session_id": string,"status": Database["public"]['Enums']["round_entry_status"],"updated_at": string,"verified_at": string | null,"verified_by": string | null,"voided_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bet_cents"?: number | null,"bet_submitted_at"?: string | null,"created_at"?: string,"id"?: string,"manual_net_cents"?: number | null,"net_cents"?: number | null,"participant_id": string,"result_submitted_at"?: string | null,"result_type"?: Database["public"]['Enums']["round_result_type"] | null,"revision"?: number,"round_id": string,"session_id": string,"status"?: Database["public"]['Enums']["round_entry_status"],"updated_at"?: string,"verified_at"?: string | null,"verified_by"?: string | null,"voided_at"?: string | null
+                  }
+                  Update: {
+                    "bet_cents"?: number | null,"bet_submitted_at"?: string | null,"created_at"?: string,"id"?: string,"manual_net_cents"?: number | null,"net_cents"?: number | null,"participant_id"?: string,"result_submitted_at"?: string | null,"result_type"?: Database["public"]['Enums']["round_result_type"] | null,"revision"?: number,"round_id"?: string,"session_id"?: string,"status"?: Database["public"]['Enums']["round_entry_status"],"updated_at"?: string,"verified_at"?: string | null,"verified_by"?: string | null,"voided_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "round_player_entries_round_fk"
+      columns: ["round_id","session_id"]
+isOneToOne: false
+      referencedRelation: "game_rounds"
+      referencedColumns: ["id","session_id"]
+    },{
+      foreignKeyName: "round_player_entries_seat_fk"
+      columns: ["participant_id","session_id"]
+isOneToOne: false
+      referencedRelation: "session_participants"
+      referencedColumns: ["id","session_id"]
+    },{
+      foreignKeyName: "round_player_entries_seat_fk"
+      columns: ["participant_id","session_id"]
+isOneToOne: false
+      referencedRelation: "v_session_balances"
+      referencedColumns: ["session_participant_id","session_id"]
+    },{
+      foreignKeyName: "round_player_entries_seat_fk"
+      columns: ["participant_id","session_id"]
+isOneToOne: false
+      referencedRelation: "v_session_standings"
+      referencedColumns: ["session_participant_id","session_id"]
+    },{
+      foreignKeyName: "round_player_entries_verified_by_fkey"
+      columns: ["verified_by"]
+isOneToOne: false
+      referencedRelation: "room_participants"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"session_participants": {
                   Row: {
                     "created_at": string,"final_balance_cents": number | null,"id": string,"participant_id": string,"session_id": string,"starting_balance_cents": number
@@ -511,10 +605,17 @@ isOneToOne: false
           Functions: {
             "assign_dealer":
 { Args: { "p_dealer_participant_id": string,"p_session_id": string }; Returns: {
-              "created_by": string | null,
+              "betting_locked_at": string | null,
+"created_by": string | null,
 "dealer_participant_id": string,
 "ended_at": string | null,
+"finalization_key": string | null,
+"finalized_at": string | null,
+"finalized_by": string | null,
 "id": string,
+"max_bet_cents": number,
+"min_bet_cents": number,
+"next_round_id": string | null,
 "round_number": number,
 "session_id": string,
 "started_at": string,
@@ -556,6 +657,32 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"correct_round_entry":
+{ Args: { "p_entry_id": string,"p_expected_revision"?: number,"p_manual_net_cents"?: number,"p_reason"?: string,"p_result_type": Database["public"]['Enums']["round_result_type"] }; Returns: {
+              "bet_cents": number | null,
+"bet_submitted_at": string | null,
+"created_at": string,
+"id": string,
+"manual_net_cents": number | null,
+"net_cents": number | null,
+"participant_id": string,
+"result_submitted_at": string | null,
+"result_type": Database["public"]['Enums']["round_result_type"] | null,
+"revision": number,
+"round_id": string,
+"session_id": string,
+"status": Database["public"]['Enums']["round_entry_status"],
+"updated_at": string,
+"verified_at": string | null,
+"verified_by": string | null,
+"voided_at": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "round_player_entries"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "create_room":
 { Args: { "p_code": string,"p_currency_symbol": string,"p_max_players": number,"p_name": string,"p_password_hash"?: string,"p_starting_balance_cents": number,"p_visibility": Database["public"]['Enums']["room_visibility"] }; Returns: {
               "closed_at": string | null,
@@ -580,6 +707,9 @@ isOneToOne: false
 "end_dealer_round":
 { Args: { "p_session_id": string }; Returns: undefined
                            },
+"finalize_blackjack_round":
+{ Args: { "p_allow_incomplete"?: boolean,"p_idempotency_key": string,"p_round_id": string }; Returns: string
+                           },
 "get_leaderboard":
 { Args: { "p_scope"?: string }; Returns: {
               "avatar_url": string,"display_name": string,"net_cents": number,"rank_position": number,"sessions_played": number,"total_losses_cents": number,"total_winnings_cents": number,"user_id": string,"win_rate": number,"wins": number
@@ -587,6 +717,9 @@ isOneToOne: false
                            },
 "is_room_member":
 { Args: { "p_room_id": string }; Returns: boolean
+                           },
+"is_round_dealer":
+{ Args: { "p_round_id": string }; Returns: boolean
                            },
 "is_session_member":
 { Args: { "p_session_id": string }; Returns: boolean
@@ -689,15 +822,123 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"round_result_net_cents":
+{ Args: { "p_bet_cents": number,"p_manual_net_cents"?: number,"p_max_bet_cents"?: number,"p_result_type": Database["public"]['Enums']["round_result_type"] }; Returns: number
+                           },
 "send_friend_request":
 { Args: { "p_addressee_id": string }; Returns: string
                            },
+"set_round_bet_limits":
+{ Args: { "p_max_bet_cents": number,"p_min_bet_cents": number,"p_round_id": string }; Returns: {
+              "betting_locked_at": string | null,
+"created_by": string | null,
+"dealer_participant_id": string,
+"ended_at": string | null,
+"finalization_key": string | null,
+"finalized_at": string | null,
+"finalized_by": string | null,
+"id": string,
+"max_bet_cents": number,
+"min_bet_cents": number,
+"next_round_id": string | null,
+"round_number": number,
+"session_id": string,
+"started_at": string,
+"status": Database["public"]['Enums']["round_status"]
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "game_rounds"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "start_session":
 { Args: { "p_dealer_participant_id"?: string,"p_room_id": string }; Returns: string
-                           }
+                           },
+"submit_round_bet":
+{ Args: { "p_bet_cents": number,"p_entry_id": string,"p_expected_revision"?: number }; Returns: {
+              "bet_cents": number | null,
+"bet_submitted_at": string | null,
+"created_at": string,
+"id": string,
+"manual_net_cents": number | null,
+"net_cents": number | null,
+"participant_id": string,
+"result_submitted_at": string | null,
+"result_type": Database["public"]['Enums']["round_result_type"] | null,
+"revision": number,
+"round_id": string,
+"session_id": string,
+"status": Database["public"]['Enums']["round_entry_status"],
+"updated_at": string,
+"verified_at": string | null,
+"verified_by": string | null,
+"voided_at": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "round_player_entries"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"submit_round_result":
+{ Args: { "p_entry_id": string,"p_expected_revision"?: number,"p_manual_net_cents"?: number,"p_result_type": Database["public"]['Enums']["round_result_type"] }; Returns: {
+              "bet_cents": number | null,
+"bet_submitted_at": string | null,
+"created_at": string,
+"id": string,
+"manual_net_cents": number | null,
+"net_cents": number | null,
+"participant_id": string,
+"result_submitted_at": string | null,
+"result_type": Database["public"]['Enums']["round_result_type"] | null,
+"revision": number,
+"round_id": string,
+"session_id": string,
+"status": Database["public"]['Enums']["round_entry_status"],
+"updated_at": string,
+"verified_at": string | null,
+"verified_by": string | null,
+"voided_at": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "round_player_entries"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"verify_all_round_results":
+{ Args: { "p_round_id": string }; Returns: number
+                           },
+"verify_round_entry":
+{ Args: { "p_entry_id": string,"p_expected_revision"?: number }; Returns: {
+              "bet_cents": number | null,
+"bet_submitted_at": string | null,
+"created_at": string,
+"id": string,
+"manual_net_cents": number | null,
+"net_cents": number | null,
+"participant_id": string,
+"result_submitted_at": string | null,
+"result_type": Database["public"]['Enums']["round_result_type"] | null,
+"revision": number,
+"round_id": string,
+"session_id": string,
+"status": Database["public"]['Enums']["round_entry_status"],
+"updated_at": string,
+"verified_at": string | null,
+"verified_by": string | null,
+"voided_at": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "round_player_entries"
+        isOneToOne: true
+        isSetofReturn: false
+      } }
           }
           Enums: {
-            "friendship_request_status": "pending"|"accepted"|"rejected"|"cancelled","game_type": "blackjack","room_status": "open"|"closed","room_visibility": "private"|"public","round_status": "active"|"closed","session_status": "active"|"completed"|"cancelled","settlement_status": "open"|"settled","transaction_kind": "transfer"|"adjustment"|"reversal","transfer_status": "pending"|"paid"|"confirmed"
+            "friendship_request_status": "pending"|"accepted"|"rejected"|"cancelled","game_type": "blackjack","room_status": "open"|"closed","room_visibility": "private"|"public","round_entry_status": "awaiting_bet"|"bet_placed"|"submitted"|"verified"|"corrected"|"voided","round_result_type": "win"|"lose"|"draw"|"blackjack"|"manual","round_status": "active"|"closed","session_status": "active"|"completed"|"cancelled","settlement_status": "open"|"settled","transaction_kind": "transfer"|"adjustment"|"reversal","transfer_status": "pending"|"paid"|"confirmed"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -817,7 +1058,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "friendship_request_status": ["pending", "accepted", "rejected", "cancelled"],"game_type": ["blackjack"],"room_status": ["open", "closed"],"room_visibility": ["private", "public"],"round_status": ["active", "closed"],"session_status": ["active", "completed", "cancelled"],"settlement_status": ["open", "settled"],"transaction_kind": ["transfer", "adjustment", "reversal"],"transfer_status": ["pending", "paid", "confirmed"]
+            "friendship_request_status": ["pending", "accepted", "rejected", "cancelled"],"game_type": ["blackjack"],"room_status": ["open", "closed"],"room_visibility": ["private", "public"],"round_entry_status": ["awaiting_bet", "bet_placed", "submitted", "verified", "corrected", "voided"],"round_result_type": ["win", "lose", "draw", "blackjack", "manual"],"round_status": ["active", "closed"],"session_status": ["active", "completed", "cancelled"],"settlement_status": ["open", "settled"],"transaction_kind": ["transfer", "adjustment", "reversal"],"transfer_status": ["pending", "paid", "confirmed"]
           }
         }
 } as const

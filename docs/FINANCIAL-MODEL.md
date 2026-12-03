@@ -38,6 +38,44 @@ The optional **starting stack** on a room is informational (buy-in label). It is
 stored on `session_participants.starting_balance_cents` but is not part of the
 net zero-sum balance.
 
+## 2b. Round result → ledger
+
+A player's round entry stores the bet, result type, and final net cents:
+
+| Result | Net cents |
+| --- | --- |
+| Win | `+bet` |
+| Lose | `−bet` |
+| Draw | `0` |
+| Blackjack | `round(bet × 1.5)` — half-up in integer cents |
+| Manual | the entered signed amount |
+
+Only the **net** is written to the ledger when the dealer finalizes the round:
+
+```
+player net > 0  →  dealer pays player
+player net < 0  →  player pays dealer
+player net = 0  →  no transaction
+```
+
+The original bet is never a separate transfer, so a blackjack is one `+1.5×`
+entry, not a stake payment plus a payout. The dealer's balance is therefore the
+inverse of the sum of player nets, and the session stays zero-sum by
+construction.
+
+Finalization is a single Postgres transaction:
+
+1. lock the round and verify the dealer;
+2. require every entry to be verified/corrected (or explicitly voided by an
+   override);
+3. insert the net transfers with the round’s finalization key;
+4. close the round and create the next round with the same dealer and limits.
+
+The finalization key makes an uncertain retry return the same next round. A
+second different key cannot finalize the round again. Finishing the session is
+blocked while any unfinalized round still has bets or results, so verified
+money cannot be silently discarded.
+
 ## 3. Append-only corrections
 
 - Normal entry: `kind = 'transfer'`, `from ≠ to`, positive amount.
@@ -193,6 +231,16 @@ pending ──(sender marks paid)──> paid ──(receiver confirms)──> c
 | Zero-balance players filtered | same |
 | Exactly offsetting balances | same |
 | Multiple valid combinations / minimum count | same |
+| Win / lose / draw / blackjack / manual nets | `blackjack.test.ts` |
+| Blackjack half-cent rounding | `blackjack.test.ts` |
+| Bet below/above limits, zero/negative bets | `blackjack.test.ts` + integration suite |
+| Dealer cannot bet; only entry owner submits | integration suite |
+| Dealer verification and correction audit | integration suite |
+| Verified results cannot be player-edited | integration suite |
+| Finalize requires resolved entries; override voids explicitly | integration suite |
+| Dealer and limits persist into the next round | integration suite |
+| Finalization is idempotent and writes once | integration suite |
+| Realtime round-entry updates | integration suite |
 | Decimal currency amounts | `money.test.ts` + settlement cents |
 | Negative / zero transaction attempts | money + `computeBalances` |
 | Duplicate submissions | integration suite (idempotency replay, single row) |

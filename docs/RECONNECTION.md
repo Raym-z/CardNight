@@ -50,8 +50,8 @@ Before this hardening pass, CardNight had several reconnect-adjacent pieces:
 - a manual `Reconnect now` / `Resync` action.
 
 The provider is a client boundary around server-rendered content, so the
-server components still fetch all balances, rounds, dealers, transactions,
-settlements, and session status from Postgres.
+server components still fetch all balances, rounds, dealers, round entries,
+corrections, transactions, settlements, and session status from Postgres.
 
 ### UI
 
@@ -60,8 +60,9 @@ settlements, and session status from Postgres.
 - When automatic attempts are exhausted, the banner switches to a manual
   reconnect action instead of looping forever.
 - Financial action buttons are disabled outside `Connected`:
-  transactions, reversals, dealer changes, session start/finish/cancel,
-  settlement paid/confirmed transitions, and room close.
+  bet/result submissions, verification, round finalization, reversals, dealer
+  changes, session start/finish/cancel, settlement paid/confirmed transitions,
+  and room close.
 
 ### Transaction recovery
 
@@ -89,6 +90,25 @@ the server action is called:
 
 The database remains the final arbiter. Even if two retries race, the unique
 idempotency key plus session row lock mean only one ledger entry can commit.
+
+### Round submission recovery
+
+Bet and result submissions carry the entry's `revision` as an optimistic
+concurrency check:
+
+- a stale tab receives `This bet/result was updated elsewhere` and refreshes
+  instead of overwriting a newer submission;
+- an exact retry after an uncertain response matches the next revision and the
+  same value, so it succeeds without creating a duplicate;
+- a verified/corrected entry rejects further player edits; the dealer must use
+  the audited correction flow;
+- finalization uses a client idempotency key stored on the round. Replaying the
+  same key returns the same next round; a different key cannot finalize the
+  round twice.
+
+The round-entry and correction tables are part of the Realtime publication, so
+bets, results, verifications, corrections, and new rounds all invalidate the
+session page for every connected player.
 
 ### Guest identity & memberships
 
@@ -119,11 +139,14 @@ participant row.
 1. Realtime payloads are **signals**, never financial data.
 2. Balances and standings always come from the server (views + RLS).
 3. On reconnect/resume the app fetches the current session status, round,
-   dealer, seats, balances, transactions, and settlement again.
+   dealer, seats, round entries, corrections, balances, transactions, and
+   settlement again.
 4. A session completed or cancelled while away therefore renders as completed
    or cancelled on the next authoritative refresh.
 5. The client never writes an optimistic balance or transaction row.
 6. Unknown transaction outcomes are reconciled by idempotency key, not assumed.
+7. Unknown round submissions are reconciled by revision; finalization is
+   reconciled by its round key.
 
 ## 6. Tests
 
@@ -142,7 +165,12 @@ participant row.
     completed with its settlement on resync;
   - a completed session rejects further transactions;
   - repeated guest joins return the same participant and never create a second
-    active membership.
+    active membership;
+  - bets respect limits and entry ownership, and the dealer cannot bet;
+  - win/lose/blackjack/manual nets, dealer verification, correction audit,
+    blocked player edits after verification, late joiners, pending-finalize
+    rejection, idempotent finalization, dealer/limit carry-over, and Realtime
+    round-entry updates.
 
 Run:
 

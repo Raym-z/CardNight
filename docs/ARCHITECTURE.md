@@ -64,7 +64,9 @@ The model is intentionally not auto-claiming:
 | `room_participants` | Unified in-room identity (registered or guest) | unique active `(room_id,user_id)`, unique active name per room |
 | `game_sessions` | One activity session per room | one active session per room (partial unique index) |
 | `session_participants` | Seat snapshot for a session | unique `(session_id, participant_id)` |
-| `game_rounds` | Dealer rounds inside a session | one active round per session |
+| `game_rounds` | Dealer rounds inside a session | one active round per session, bet limits, finalization key |
+| `round_player_entries` | One player's bet/result per round | unique `(round_id, participant_id)`, revision, dealer verification |
+| `round_entry_corrections` | Append-only dealer correction audit | previous/new result + net, actor, reason |
 | `game_transactions` | Append-only ledger | positive amount, distinct parties, idempotency key unique, reversal link unique |
 | `settlements` | One settlement per completed session | unique `session_id`, stores individual debt snapshot |
 | `settlement_transfers` | Tracked real-world payments | positive amount, sender/receiver distinct |
@@ -88,8 +90,10 @@ and room-level `participant_id`.
   - original gets `reversed_at` / `reversed_by`;
   - unique `reversal_of` prevents double reversal.
 - A `BEFORE INSERT` trigger rejects transactions for non-active sessions and for players not seated in the session.
+- A round is finalized only by the active dealer. Finalization locks the round, writes at most one net transfer per player, records `finalization_key`, and opens the next round in the same transaction. A replay with the same key returns the same next round without duplicating entries.
+- Player bets/results use a `revision` column for optimistic concurrency. A stale client cannot overwrite a newer submission; the dealer can still correct a result explicitly.
 - `complete_session` verifies `SUM(balance) = 0` and that the submitted transfer list exactly cancels every balance before writing the settlement.
-- Idempotency: client generates a UUID per composer submission. The unique key and RPC replay logic return the existing row for exact retries.
+- Idempotency: a client-generated UUID is stored on finalized rounds and transactions. The unique key and RPC replay logic return the existing row for exact retries.
 - Session completion snapshots `final_balance_cents`; the completed session can never accept ordinary transactions again.
 
 ## 5. RPC catalog
@@ -101,9 +105,15 @@ All functions are `SECURITY DEFINER` with `search_path = public` and explicit ch
 | `create_room` | authenticated registered profile |
 | `join_room_as_user` | service role only (server action validates password/capacity) |
 | `start_session` | room owner, ≥2 active players, dealer seat |
-| `assign_dealer` | owner or current dealer |
-| `end_dealer_round` | owner or current dealer |
-| `record_transaction` | owner or current dealer, active session + round |
+| `assign_dealer` | room owner only; only while the active round has no bets/results |
+| `end_dealer_round` | owner or current dealer; only an empty round |
+| `set_round_bet_limits` | active dealer; before the first bet |
+| `submit_round_bet` | the player who owns the entry; within round limits |
+| `submit_round_result` | the player who owns the entry; bet required |
+| `verify_round_entry` / `verify_all_round_results` | active dealer |
+| `correct_round_entry` | active dealer; append-only correction audit |
+| `finalize_blackjack_round` | active dealer; all entries resolved unless explicit override |
+| `record_transaction` | owner or current dealer, active session + round (legacy/manual adjustment path) |
 | `reverse_transaction` | owner or current dealer, active session |
 | `complete_session` | room owner; validates zero-sum + plan |
 | `cancel_session` | room owner |
@@ -124,7 +134,7 @@ All functions are `SECURITY DEFINER` with `search_path = public` and explicit ch
 
 - `rooms`: visible to active members, the owner, or anyone if `visibility='public' AND status='open'`.
 - `room_participants`: visible if it is your row or you are a member of that room.
-- `game_sessions`, `game_rounds`, `game_transactions`, `settlements`, `settlement_transfers`, `session_participants`: readable only by active room members (via `is_room_member` / `is_session_member`).
+- `game_sessions`, `game_rounds`, `round_player_entries`, `round_entry_corrections`, `game_transactions`, `settlements`, `settlement_transfers`, `session_participants`: readable only by active room members (via `is_room_member` / `is_session_member`).
 - `profiles`: readable by authenticated users (needed for search/leaderboards), writable only by the owner.
 - `friendships` / `friendship_requests`: readable only by the involved parties.
 - No client INSERT/UPDATE/DELETE policies exist for financial tables. Writes must use RPCs.
@@ -136,7 +146,8 @@ The service role bypasses RLS, so every server data module/action performs its o
 Migration adds these tables to `supabase_realtime`:
 
 - `rooms`, `room_participants`, `game_sessions`, `session_participants`,
-  `game_rounds`, `game_transactions`, `settlements`, `settlement_transfers`.
+  `game_rounds`, `round_player_entries`, `round_entry_corrections`,
+  `game_transactions`, `settlements`, `settlement_transfers`.
 
 `RoomConnectionProvider` subscribes with room/session filters and debounces `router.refresh()`. Postgres changes are filtered through RLS by Supabase Realtime, so a guest cannot receive another room's rows even if they guess the channel.
 
@@ -147,9 +158,12 @@ The provider also owns explicit connection states, token re-authentication, boun
 ```
 Room (open)
   └── start_session ──> Session (active)
-        ├── Round 1 (dealer A, active)
-        ├── record_transaction* ──> ledger
-        ├── assign_dealer ──> close Round N, open Round N+1
+        ├── Round 1 (dealer A, active, limits)
+        ├── players submit bets ──> round_player_entries
+        ├── players submit results ──> entries waiting for dealer
+        ├── dealer verifies / corrects ──> verified entries + audit
+        ├── finalize_blackjack_round ──> ledger transfers + Round 2 (same dealer)
+        ├── assign_dealer ──> close empty Round N, open Round N+1 (owner only)
         ├── reverse_transaction ──> correction entry
         ├── complete_session ──> Session (completed)
         │     ├── snapshot final balances
@@ -158,7 +172,7 @@ Room (open)
         └── cancel_session ──> Session (cancelled), excluded from stats
 ```
 
-Changing a dealer only closes/opens rounds; it never touches `game_transactions` or balances.
+Changing a dealer never touches `game_transactions` or balances. It is blocked once the active round has any bet or result; finalize the round instead. `complete_session` is also guarded: an unfinalized round with bets or results must be finalized or explicitly overridden before the session can be completed.
 
 ## 9. Statistics & leaderboards
 

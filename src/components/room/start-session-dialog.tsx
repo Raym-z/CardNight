@@ -102,7 +102,7 @@ export function StartSessionDialog({
                   {players.find((player) => player.id === dealerId)?.displayName}
                 </p>
                 <p className="text-[10px] text-muted-foreground">
-                  Dealer for round 1 · can record transactions
+                  Dealer for round 1 · sets limits and verifies results
                 </p>
               </div>
               <Spade className="ml-auto size-4 text-primary" />

@@ -73,6 +73,46 @@ export const resolveTransactionSchema = z.object({
   idempotencyKey: z.string().uuid(),
 });
 
+export const roundBetLimitsSchema = z.object({
+  roundId: z.string().uuid(),
+  minAmount: z.string().trim().min(1, "Enter a minimum bet"),
+  maxAmount: z.string().trim().min(1, "Enter a maximum bet"),
+});
+
+export const submitRoundBetSchema = z.object({
+  entryId: z.string().uuid(),
+  amount: z.string().trim().min(1, "Enter your bet"),
+  expectedRevision: z.number().int().nonnegative(),
+});
+
+export const roundResultTypeSchema = z.enum(["win", "lose", "draw", "blackjack", "manual"]);
+
+export const submitRoundResultSchema = z.object({
+  entryId: z.string().uuid(),
+  resultType: roundResultTypeSchema,
+  manualAmount: z.string().trim().optional(),
+  expectedRevision: z.number().int().nonnegative(),
+});
+
+export const verifyRoundEntrySchema = z.object({
+  entryId: z.string().uuid(),
+  expectedRevision: z.number().int().nonnegative().optional(),
+});
+
+export const correctRoundEntrySchema = z.object({
+  entryId: z.string().uuid(),
+  resultType: roundResultTypeSchema,
+  manualAmount: z.string().trim().optional(),
+  reason: z.string().trim().max(200, "Reason must be 200 characters or fewer").optional(),
+  expectedRevision: z.number().int().nonnegative(),
+});
+
+export const finalizeRoundSchema = z.object({
+  roundId: z.string().uuid(),
+  idempotencyKey: z.string().uuid(),
+  allowIncomplete: z.boolean().default(false),
+});
+
 export const roomSettingsSchema = roomSchema.extend({
   removePassword: z.string().optional(),
 });

@@ -243,6 +243,8 @@ export function RoomConnectionProvider({
             { table: "game_transactions", filter: `session_id=eq.${sessionId}` },
             { table: "settlements", filter: `session_id=eq.${sessionId}` },
             { table: "settlement_transfers" },
+            { table: "round_player_entries", filter: `session_id=eq.${sessionId}` },
+            { table: "round_entry_corrections", filter: `session_id=eq.${sessionId}` },
           );
         }
 

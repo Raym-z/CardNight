@@ -13,6 +13,11 @@ export type RoundRow = Database["public"]["Tables"]["game_rounds"]["Row"];
 export type TransactionRow = Database["public"]["Tables"]["game_transactions"]["Row"];
 export type SettlementRow = Database["public"]["Tables"]["settlements"]["Row"];
 export type SettlementTransferRow = Database["public"]["Tables"]["settlement_transfers"]["Row"];
+export type RoundEntryRow = Database["public"]["Tables"]["round_player_entries"]["Row"];
+export type RoundCorrectionRow = Database["public"]["Tables"]["round_entry_corrections"]["Row"];
+
+export type RoundEntryStatus = Database["public"]["Enums"]["round_entry_status"];
+export type RoundResultType = Database["public"]["Enums"]["round_result_type"];
 
 export type SessionStanding = {
   sessionParticipantId: string;
@@ -35,6 +40,44 @@ export type RoundView = {
   startedAt: string;
   endedAt: string | null;
   transactionCount: number;
+  minBetCents: number;
+  maxBetCents: number;
+  bettingLockedAt: string | null;
+  finalizedAt: string | null;
+  entries: RoundEntryView[];
+  corrections: RoundCorrectionView[];
+};
+
+export type RoundEntryView = {
+  id: string;
+  roundId: string;
+  sessionParticipantId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  betCents: number | null;
+  resultType: RoundResultType | null;
+  manualNetCents: number | null;
+  netCents: number | null;
+  status: RoundEntryStatus;
+  revision: number;
+  betSubmittedAt: string | null;
+  resultSubmittedAt: string | null;
+  verifiedAt: string | null;
+  verifiedByName: string | null;
+  voidedAt: string | null;
+};
+
+export type RoundCorrectionView = {
+  id: string;
+  entryId: string;
+  participantName: string;
+  correctedByName: string | null;
+  previousResultType: RoundResultType | null;
+  previousNetCents: number | null;
+  newResultType: RoundResultType;
+  newNetCents: number;
+  reason: string;
+  createdAt: string;
 };
 
 export type TransactionView = {
@@ -97,6 +140,7 @@ export type SessionDetails = {
   viewer: ParticipantRow | null;
   viewerSessionParticipantId: string | null;
   isOwner: boolean;
+  isDealer: boolean;
   canOperate: boolean;
 };
 
@@ -211,6 +255,8 @@ export async function getSessionDetails(
     { data: rounds },
     { data: transactions },
     { data: settlement },
+    { data: roundEntries },
+    { data: corrections },
   ] = await Promise.all([
     admin
       .from("room_participants")
@@ -229,6 +275,16 @@ export async function getSessionDetails(
       .eq("session_id", sessionId)
       .order("created_at", { ascending: false }),
     admin.from("settlements").select("*").eq("session_id", sessionId).maybeSingle(),
+    admin
+      .from("round_player_entries")
+      .select("*")
+      .eq("session_id", sessionId)
+      .order("created_at", { ascending: true }),
+    admin
+      .from("round_entry_corrections")
+      .select("*")
+      .eq("session_id", sessionId)
+      .order("created_at", { ascending: true }),
   ]);
 
   const viewer = userId
@@ -273,6 +329,69 @@ export async function getSessionDetails(
     );
   });
 
+  const roundEntryRows = (roundEntries ?? []) as RoundEntryRow[];
+  const roundCorrectionRows = (corrections ?? []) as RoundCorrectionRow[];
+
+  const entryViews: RoundEntryView[] = roundEntryRows.map((entry) => {
+    const standing = standingById.get(entry.participant_id);
+    return {
+      id: entry.id,
+      roundId: entry.round_id,
+      sessionParticipantId: entry.participant_id,
+      displayName: standing?.displayName ?? "Unknown",
+      avatarUrl: standing?.avatarUrl ?? null,
+      betCents: entry.bet_cents === null ? null : Number(entry.bet_cents),
+      resultType: entry.result_type,
+      manualNetCents: entry.manual_net_cents === null ? null : Number(entry.manual_net_cents),
+      netCents: entry.net_cents === null ? null : Number(entry.net_cents),
+      status: entry.status,
+      revision: entry.revision,
+      betSubmittedAt: entry.bet_submitted_at,
+      resultSubmittedAt: entry.result_submitted_at,
+      verifiedAt: entry.verified_at,
+      verifiedByName: entry.verified_by
+        ? (roomParticipantName.get(entry.verified_by) ?? null)
+        : null,
+      voidedAt: entry.voided_at,
+    };
+  });
+  const entryById = new Map(entryViews.map((entry) => [entry.id, entry]));
+
+  const correctionViews: RoundCorrectionView[] = roundCorrectionRows.map((correction) => {
+    const entry = entryById.get(correction.entry_id);
+    return {
+      id: correction.id,
+      entryId: correction.entry_id,
+      participantName: entry?.displayName ?? "Unknown",
+      correctedByName: correction.corrected_by
+        ? (roomParticipantName.get(correction.corrected_by) ?? null)
+        : null,
+      previousResultType: correction.previous_result_type,
+      previousNetCents:
+        correction.previous_net_cents === null ? null : Number(correction.previous_net_cents),
+      newResultType: correction.new_result_type,
+      newNetCents: Number(correction.new_net_cents),
+      reason: correction.reason,
+      createdAt: correction.created_at,
+    };
+  });
+
+  const entriesByRound = new Map<string, RoundEntryView[]>();
+  entryViews.forEach((entry) => {
+    const current = entriesByRound.get(entry.roundId) ?? [];
+    current.push(entry);
+    entriesByRound.set(entry.roundId, current);
+  });
+
+  const correctionsByRound = new Map<string, RoundCorrectionView[]>();
+  roundCorrectionRows.forEach((correction) => {
+    const view = correctionViews.find((item) => item.id === correction.id);
+    if (!view) return;
+    const current = correctionsByRound.get(correction.round_id) ?? [];
+    current.push(view);
+    correctionsByRound.set(correction.round_id, current);
+  });
+
   const roundViews: RoundView[] = (rounds ?? []).map((round) => {
     const dealer = standingById.get(round.dealer_participant_id);
     return {
@@ -285,6 +404,12 @@ export async function getSessionDetails(
       startedAt: round.started_at,
       endedAt: round.ended_at,
       transactionCount: transactionCountByRound.get(round.id) ?? 0,
+      minBetCents: Number(round.min_bet_cents),
+      maxBetCents: Number(round.max_bet_cents),
+      bettingLockedAt: round.betting_locked_at,
+      finalizedAt: round.finalized_at,
+      entries: entriesByRound.get(round.id) ?? [],
+      corrections: correctionsByRound.get(round.id) ?? [],
     };
   });
 
@@ -358,6 +483,7 @@ export async function getSessionDetails(
   const activeDealer = activeRound
     ? standingById.get(activeRound.dealerSessionParticipantId)
     : null;
+  const isDealer = Boolean(userId && activeDealer?.userId && activeDealer.userId === userId);
   const viewerStanding = viewer
     ? standings.find((standing) => standing.participantId === viewer.id)
     : null;
@@ -373,11 +499,8 @@ export async function getSessionDetails(
     viewer,
     viewerSessionParticipantId: viewerStanding?.sessionParticipantId ?? null,
     isOwner: Boolean(userId && room.owner_id === userId),
-    canOperate: Boolean(
-      userId &&
-        (room.owner_id === userId ||
-          (activeDealer?.userId && activeDealer.userId === userId)),
-    ),
+    isDealer,
+    canOperate: Boolean(userId && (room.owner_id === userId || isDealer)),
   };
 }
 
