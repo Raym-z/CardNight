@@ -662,9 +662,14 @@ export function InBetweenGameBoard({
   return (
     <>
       <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
-        <div className="space-y-4">
-          <section className="overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-b from-primary/[0.08] to-card">
-          <div className="p-5 sm:p-6">
+        <div className={cn("space-y-4", !isOwner && "lg:h-full")}>
+          <section
+            className={cn(
+              "overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-b from-primary/[0.08] to-card",
+              !isOwner && "lg:flex lg:h-full lg:flex-col",
+            )}
+          >
+          <div className={cn("p-5 sm:p-6", !isOwner && "lg:flex-1")}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">
