@@ -469,14 +469,14 @@ isOneToOne: false
                   ]
                 },"settlement_transfers": {
                   Row: {
-                    "amount_cents": number,"confirmed_at": string | null,"created_at": string,"from_participant_id": string,"id": string,"paid_at": string | null,"settlement_id": string,"status": Database["public"]['Enums']["transfer_status"],"to_participant_id": string
+                    "amount_cents": number,"created_at": string,"from_participant_id": string,"id": string,"settlement_id": string,"to_participant_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"confirmed_at"?: string | null,"created_at"?: string,"from_participant_id": string,"id"?: string,"paid_at"?: string | null,"settlement_id": string,"status"?: Database["public"]['Enums']["transfer_status"],"to_participant_id": string
+                    "amount_cents": number,"created_at"?: string,"from_participant_id": string,"id"?: string,"settlement_id": string,"to_participant_id": string
                   }
                   Update: {
-                    "amount_cents"?: number,"confirmed_at"?: string | null,"created_at"?: string,"from_participant_id"?: string,"id"?: string,"paid_at"?: string | null,"settlement_id"?: string,"status"?: Database["public"]['Enums']["transfer_status"],"to_participant_id"?: string
+                    "amount_cents"?: number,"created_at"?: string,"from_participant_id"?: string,"id"?: string,"settlement_id"?: string,"to_participant_id"?: string
                   }
                   Relationships: [
                     {
@@ -525,14 +525,14 @@ isOneToOne: false
                   ]
                 },"settlements": {
                   Row: {
-                    "created_at": string,"id": string,"individual_debts": NonNullable<Json>,"session_id": string,"settled_at": string | null,"status": Database["public"]['Enums']["settlement_status"],"total_cents": number,"transfer_count": number
+                    "created_at": string,"id": string,"individual_debts": NonNullable<Json>,"session_id": string,"total_cents": number,"transfer_count": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"individual_debts"?: NonNullable<Json>,"session_id": string,"settled_at"?: string | null,"status"?: Database["public"]['Enums']["settlement_status"],"total_cents"?: number,"transfer_count"?: number
+                    "created_at"?: string,"id"?: string,"individual_debts"?: NonNullable<Json>,"session_id": string,"total_cents"?: number,"transfer_count"?: number
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"individual_debts"?: NonNullable<Json>,"session_id"?: string,"settled_at"?: string | null,"status"?: Database["public"]['Enums']["settlement_status"],"total_cents"?: number,"transfer_count"?: number
+                    "created_at"?: string,"id"?: string,"individual_debts"?: NonNullable<Json>,"session_id"?: string,"total_cents"?: number,"transfer_count"?: number
                   }
                   Relationships: [
                     {
@@ -647,24 +647,6 @@ isOneToOne: false
 "complete_session":
 { Args: { "p_individual_debts": Json,"p_optimized_transfers": Json,"p_session_id": string }; Returns: string
                            },
-"confirm_transfer":
-{ Args: { "p_transfer_id": string }; Returns: {
-              "amount_cents": number,
-"confirmed_at": string | null,
-"created_at": string,
-"from_participant_id": string,
-"id": string,
-"paid_at": string | null,
-"settlement_id": string,
-"status": Database["public"]['Enums']["transfer_status"],
-"to_participant_id": string
-            }
-                          SetofOptions: {
-        from: "*"
-        to: "settlement_transfers"
-        isOneToOne: true
-        isSetofReturn: false
-      } },
 "correct_round_entry":
 { Args: { "p_entry_id": string,"p_expected_revision"?: number,"p_manual_net_cents"?: number,"p_reason"?: string,"p_result_type": Database["public"]['Enums']["round_result_type"] }; Returns: {
               "bet_carried_forward": boolean,
@@ -753,24 +735,6 @@ isOneToOne: false
                           SetofOptions: {
         from: "*"
         to: "room_participants"
-        isOneToOne: true
-        isSetofReturn: false
-      } },
-"mark_transfer_paid":
-{ Args: { "p_transfer_id": string }; Returns: {
-              "amount_cents": number,
-"confirmed_at": string | null,
-"created_at": string,
-"from_participant_id": string,
-"id": string,
-"paid_at": string | null,
-"settlement_id": string,
-"status": Database["public"]['Enums']["transfer_status"],
-"to_participant_id": string
-            }
-                          SetofOptions: {
-        from: "*"
-        to: "settlement_transfers"
         isOneToOne: true
         isSetofReturn: false
       } },
@@ -950,7 +914,7 @@ isOneToOne: false
       } }
           }
           Enums: {
-            "friendship_request_status": "pending"|"accepted"|"rejected"|"cancelled","game_type": "blackjack","room_status": "open"|"closed","room_visibility": "private"|"public","round_entry_status": "awaiting_bet"|"bet_placed"|"submitted"|"verified"|"corrected"|"voided","round_result_type": "win"|"lose"|"draw"|"blackjack"|"manual","round_status": "active"|"closed","session_status": "active"|"completed"|"cancelled","settlement_status": "open"|"settled","transaction_kind": "transfer"|"adjustment"|"reversal","transfer_status": "pending"|"paid"|"confirmed"
+            "friendship_request_status": "pending"|"accepted"|"rejected"|"cancelled","game_type": "blackjack","room_status": "open"|"closed","room_visibility": "private"|"public","round_entry_status": "awaiting_bet"|"bet_placed"|"submitted"|"verified"|"corrected"|"voided","round_result_type": "win"|"lose"|"draw"|"blackjack"|"manual","round_status": "active"|"closed","session_status": "active"|"completed"|"cancelled","transaction_kind": "transfer"|"adjustment"|"reversal"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1070,7 +1034,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "friendship_request_status": ["pending", "accepted", "rejected", "cancelled"],"game_type": ["blackjack"],"room_status": ["open", "closed"],"room_visibility": ["private", "public"],"round_entry_status": ["awaiting_bet", "bet_placed", "submitted", "verified", "corrected", "voided"],"round_result_type": ["win", "lose", "draw", "blackjack", "manual"],"round_status": ["active", "closed"],"session_status": ["active", "completed", "cancelled"],"settlement_status": ["open", "settled"],"transaction_kind": ["transfer", "adjustment", "reversal"],"transfer_status": ["pending", "paid", "confirmed"]
+            "friendship_request_status": ["pending", "accepted", "rejected", "cancelled"],"game_type": ["blackjack"],"room_status": ["open", "closed"],"room_visibility": ["private", "public"],"round_entry_status": ["awaiting_bet", "bet_placed", "submitted", "verified", "corrected", "voided"],"round_result_type": ["win", "lose", "draw", "blackjack", "manual"],"round_status": ["active", "closed"],"session_status": ["active", "completed", "cancelled"],"transaction_kind": ["transfer", "adjustment", "reversal"]
           }
         }
 } as const

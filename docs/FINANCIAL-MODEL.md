@@ -208,18 +208,16 @@ This exact scenario is seeded in **Friday Night Gambling**.
 No transfers; settlement is created with `total_cents = 0` and
 `transfer_count = 0`. UI says “Everyone finished exactly even.”
 
-## 7. Settlement lifecycle
+## 7. Settlement plan
 
-```
-pending ──(sender marks paid)──> paid ──(receiver confirms)──> confirmed
-```
+Settlement is a derived plan, not a payment tracker:
 
-- `mark_transfer_paid` requires the caller to be the sender seat.
-- `confirm_transfer` requires the caller to be the receiver seat and the transfer
-  to be `paid`.
-- When every transfer is `confirmed`, `settlements.status` becomes `settled`.
-- None of these RPCs touch `game_transactions` or `session_participants.final_balance_cents`.
-  Settlement is real-world payment tracking, not a new game result.
+- `complete_session` stores the optimized transfer list and the individual debt
+  snapshot.
+- The plan is read-only after creation. There is no pending/paid/confirmed state.
+- Finishing the session never changes `game_transactions` or
+  `session_participants.final_balance_cents`.
+- The UI presents the optimized plan and the underlying pairwise debts.
 
 ## 8. Test matrix
 
@@ -250,7 +248,7 @@ pending ──(sender marks paid)──> paid ──(receiver confirms)──> c
 | Duplicate submissions | integration suite (idempotency replay, single row) |
 | Session cancellation | integration suite (write rejected) |
 | Transaction reversal | unit balance + integration RPC |
-| Settlement completion without balance changes | integration snapshot comparison |
+| Settlement completion stores the plan without changing final balances | integration suite |
 | Sum of balances = 0 | unit invariants + integration view assertion |
 | Large group fallback | 20-account greedy test |
 | Invalid/unbalanced plan | `validateTransfersAgainstBalances` tests |

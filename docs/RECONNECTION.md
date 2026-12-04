@@ -22,7 +22,6 @@ Before this hardening pass, CardNight had several reconnect-adjacent pieces:
 | No `online` / `offline` handling | Stale screen while offline |
 | No `visibilitychange` / `pageshow` resync | Missed events after mobile tab suspension/bfcache |
 | No visible connection state | Users could not tell live from stale |
-| Payments could be confirmed while offline/reconnecting | Failed or unclear submissions, user uncertainty |
 | Unknown server outcome was shown as a generic error | Retrying could use a fresh idempotency key and duplicate a payment |
 | No manual recovery | Automatic recovery failure required a reload |
 | No explicit reconnect tests | Missed-event and concurrency regressions were invisible |
@@ -61,8 +60,7 @@ corrections, transactions, settlements, and session status from Postgres.
   reconnect action instead of looping forever.
 - Financial action buttons are disabled outside `Connected`:
   bet/result submissions, verification, round finalization, reversals, dealer
-  changes, session start/finish/cancel, settlement paid/confirmed transitions,
-  and room close.
+  changes, session start/finish/cancel, and room close.
 
 ### Transaction recovery
 

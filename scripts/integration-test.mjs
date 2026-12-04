@@ -291,40 +291,33 @@ async function main() {
   });
   expectError(postCompletion, "transaction on completed session");
 
-  const { data: snapshotBefore } = await admin
-    .from("session_participants")
-    .select("*")
-    .eq("session_id", sessionId);
   const { data: transfers } = await admin
     .from("settlement_transfers")
     .select("*")
     .eq("settlement_id", settlementId);
-  const transfer = transfers[0];
-
-  expectOk(
-    await alice.client.rpc("mark_transfer_paid", { p_transfer_id: transfer.id }),
-    "sender marks settlement transfer paid",
-  );
-  expectOk(
-    await bob.client.rpc("confirm_transfer", { p_transfer_id: transfer.id }),
-    "receiver confirms settlement receipt",
+  check(
+    transfers.length === 1 && Number(transfers[0].amount_cents) === 1500,
+    "settlement stores the optimized transfer plan",
   );
 
-  const { data: snapshotAfter } = await admin
+  const { data: finalSeats } = await admin
     .from("session_participants")
     .select("*")
     .eq("session_id", sessionId);
   check(
-    JSON.stringify(snapshotBefore) === JSON.stringify(snapshotAfter),
-    "settlement completion does not modify game balances",
+    finalSeats.every((seat) => seat.final_balance_cents !== null),
+    "settlement snapshots every final balance",
   );
 
   const { data: settlementAfter } = await admin
     .from("settlements")
-    .select("*")
+    .select("id, total_cents, transfer_count")
     .eq("id", settlementId)
     .single();
-  check(settlementAfter.status === "settled", "settlement marked settled after all confirmations");
+  check(
+    Number(settlementAfter.total_cents) === 1500 && settlementAfter.transfer_count === 1,
+    "settlement plan totals remain intact",
+  );
 
   // Cancellation flow
   const cancelRoom = await createRoom(alice.client, "Cancellation Table");
@@ -569,12 +562,12 @@ async function main() {
     .single();
   const { data: settlementWhileAway } = await bob.client
     .from("settlements")
-    .select("id, status, transfer_count")
+    .select("id, transfer_count")
     .eq("session_id", reconnectSessionId)
     .single();
   const { data: transfersWhileAway } = await bob.client
     .from("settlement_transfers")
-    .select("id, status")
+    .select("id")
     .eq("settlement_id", reconnectSettlementId);
   check(
     completedWhileAway?.status === "completed",

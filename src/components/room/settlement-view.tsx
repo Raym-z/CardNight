@@ -1,24 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
-import {
-  ArrowRight,
-  BadgeCheck,
-  Check,
-  Clock3,
-  Loader2,
-  ReceiptText,
-  Sparkles,
-  Wallet,
-} from "lucide-react";
-import { toast } from "sonner";
+import { ArrowRight, ReceiptText, Sparkles } from "lucide-react";
 
-import { confirmTransferAction, markTransferPaidAction } from "@/app/actions/session";
 import { PlayerAvatar } from "@/components/player-avatar";
-import { useRoomConnection } from "@/components/room/room-connection";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCents } from "@/lib/finance/money";
 import type { SettlementView, SessionStanding } from "@/lib/data/rooms";
@@ -38,9 +23,6 @@ export function SettlementView({
   viewerSessionParticipantId: string | null;
   currencySymbol: string;
 }) {
-  const router = useRouter();
-  const { canMutate } = useRoomConnection();
-  const [pendingId, setPendingId] = useState<string | null>(null);
   const [debtFilter, setDebtFilter] = useState<DebtFilter>("all");
 
   const standingById = new Map(
@@ -53,30 +35,6 @@ export function SettlementView({
     return true;
   });
 
-  async function markPaid(transferId: string) {
-    setPendingId(transferId);
-    const result = await markTransferPaidAction(transferId);
-    setPendingId(null);
-    if (!result.ok) {
-      toast.error(result.error);
-      return;
-    }
-    toast.success("Marked as paid — waiting for the receiver to confirm");
-    router.refresh();
-  }
-
-  async function confirm(transferId: string) {
-    setPendingId(transferId);
-    const result = await confirmTransferAction(transferId);
-    setPendingId(null);
-    if (!result.ok) {
-      toast.error(result.error);
-      return;
-    }
-    toast.success("Receipt confirmed");
-    router.refresh();
-  }
-
   return (
     <div className="overflow-hidden rounded-2xl border border-border/80 bg-card">
       <div className="border-b border-border/70 p-4 sm:p-5">
@@ -87,7 +45,6 @@ export function SettlementView({
                 <Sparkles className="size-4" />
               </span>
               <h2 className="text-sm font-bold">Settlement</h2>
-              {settlement.status === "settled" ? <Badge variant="success">Settled</Badge> : null}
             </div>
             <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
               {settlement.optimizedTransfers.length === 0
@@ -140,39 +97,40 @@ export function SettlementView({
               const to = standingById.get(transfer.toParticipantId);
               const outgoing = transfer.fromParticipantId === viewerSessionParticipantId;
               const incoming = transfer.toParticipantId === viewerSessionParticipantId;
-              const statusLabel =
-                transfer.status === "confirmed"
-                  ? "Confirmed"
-                  : transfer.status === "paid"
-                    ? "Paid · awaiting confirmation"
-                    : "Pending";
 
               return (
                 <div
                   key={transfer.id}
-                  className={cn(
-                    "rounded-xl border p-3.5",
-                    transfer.status === "confirmed"
-                      ? "border-success/20 bg-success/[0.035]"
-                      : "border-border/80 bg-[#0d0f13]",
-                  )}
+                  className="rounded-xl border border-border/80 bg-[#0d0f13] p-3.5"
                 >
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                      <PlayerAvatar name={from?.displayName ?? transfer.fromName} src={from?.avatarUrl} size="sm" />
+                      <PlayerAvatar
+                        name={from?.displayName ?? transfer.fromName}
+                        src={from?.avatarUrl}
+                        size="sm"
+                      />
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold">
                           {from?.displayName ?? transfer.fromName}
-                          {outgoing ? <span className="ml-1 text-[9px] uppercase text-primary">you</span> : null}
+                          {outgoing ? (
+                            <span className="ml-1 text-[9px] uppercase text-primary">you</span>
+                          ) : null}
                         </p>
                         <p className="text-[10px] text-muted-foreground">pays</p>
                       </div>
                       <ArrowRight className="mx-1 size-3.5 shrink-0 text-primary/70" />
-                      <PlayerAvatar name={to?.displayName ?? transfer.toName} src={to?.avatarUrl} size="sm" />
+                      <PlayerAvatar
+                        name={to?.displayName ?? transfer.toName}
+                        src={to?.avatarUrl}
+                        size="sm"
+                      />
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold">
                           {to?.displayName ?? transfer.toName}
-                          {incoming ? <span className="ml-1 text-[9px] uppercase text-primary">you</span> : null}
+                          {incoming ? (
+                            <span className="ml-1 text-[9px] uppercase text-primary">you</span>
+                          ) : null}
                         </p>
                         <p className="text-[10px] text-muted-foreground">receives</p>
                       </div>
@@ -181,59 +139,10 @@ export function SettlementView({
                       {formatCents(transfer.amountCents, currencySymbol)}
                     </p>
                   </div>
-
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2.5">
-                    <Badge
-                      variant={
-                        transfer.status === "confirmed"
-                          ? "success"
-                          : transfer.status === "paid"
-                            ? "default"
-                            : "gold"
-                      }
-                      className="gap-1"
-                    >
-                      {transfer.status === "confirmed" ? (
-                        <BadgeCheck className="size-2.5" />
-                      ) : transfer.status === "paid" ? (
-                        <Check className="size-2.5" />
-                      ) : (
-                        <Clock3 className="size-2.5" />
-                      )}
-                      {statusLabel}
-                    </Badge>
-
-                    {outgoing && transfer.status === "pending" ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => markPaid(transfer.id)}
-                        disabled={pendingId === transfer.id || !canMutate}
-                        title={!canMutate ? "Reconnect to update settlement status" : undefined}
-                      >
-                        {pendingId === transfer.id ? <Loader2 className="size-3.5 animate-spin" /> : null}
-                        Mark as paid
-                      </Button>
-                    ) : incoming && transfer.status === "paid" ? (
-                      <Button
-                        size="sm"
-                        onClick={() => confirm(transfer.id)}
-                        disabled={pendingId === transfer.id || !canMutate}
-                        title={!canMutate ? "Reconnect to update settlement status" : undefined}
-                      >
-                        {pendingId === transfer.id ? <Loader2 className="size-3.5 animate-spin" /> : null}
-                        Confirm receipt
-                      </Button>
-                    ) : null}
-                  </div>
                 </div>
               );
             })
           )}
-          <p className="flex items-start gap-1.5 px-1 pt-1 text-[10px] leading-relaxed text-muted-foreground">
-            <Wallet className="mt-0.5 size-3 shrink-0" />
-            Marking a transfer paid never changes game balances. It only tracks the real-world payment.
-          </p>
         </TabsContent>
 
         <TabsContent value="individual" className="space-y-3">
@@ -282,7 +191,11 @@ export function SettlementView({
                     key={`${debt.fromParticipantId}-${debt.toParticipantId}-${debt.amountCents}`}
                     className="flex items-center gap-2.5 rounded-xl border border-border/70 bg-[#0d0f13] px-3 py-2.5"
                   >
-                    <PlayerAvatar name={from?.displayName ?? "Player"} src={from?.avatarUrl} size="xs" />
+                    <PlayerAvatar
+                      name={from?.displayName ?? "Player"}
+                      src={from?.avatarUrl}
+                      size="xs"
+                    />
                     <span className="min-w-0 flex-1 truncate text-xs">
                       <span className="font-semibold">{from?.displayName ?? "Player"}</span>
                       <span className="text-muted-foreground"> owes </span>

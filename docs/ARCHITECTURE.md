@@ -70,7 +70,7 @@ The model is intentionally not auto-claiming:
 | `round_entry_corrections` | Append-only dealer correction audit | previous/new result + net, actor, reason |
 | `game_transactions` | Append-only ledger | positive amount, distinct parties, idempotency key unique, reversal link unique |
 | `settlements` | One settlement per completed session | unique `session_id`, stores individual debt snapshot |
-| `settlement_transfers` | Tracked real-world payments | positive amount, sender/receiver distinct |
+| `settlement_transfers` | Stored optimized plan rows | positive amount, sender/receiver distinct |
 
 ### Why two participant IDs?
 
@@ -118,8 +118,6 @@ All functions are `SECURITY DEFINER` with `search_path = public` and explicit ch
 | `reverse_transaction` | owner or current dealer, active session |
 | `complete_session` | room owner; validates zero-sum + plan |
 | `cancel_session` | room owner |
-| `mark_transfer_paid` | sender participant |
-| `confirm_transfer` | receiver participant; auto-settles when all confirmed |
 | `remove_participant` / `close_room` | room owner |
 | `send_friend_request` / `respond_friend_request` / `cancel_friend_request` / `remove_friend` | authenticated registered user |
 | `get_leaderboard` | authenticated registered profile |

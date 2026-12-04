@@ -160,9 +160,6 @@ export default async function SessionPage({
                 ? "Everyone even"
                 : `${pluralize(settlement.optimizedTransfers.length, "transfer")} to settle`}
             </p>
-            <p className="text-[10px] text-muted-foreground">
-              {settlement.status === "settled" ? "All confirmed" : "Tracking payments"}
-            </p>
           </div>
         </div>
       ) : null}

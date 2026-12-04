@@ -2,7 +2,6 @@ import Link from "next/link";
 import {
   ArrowRight,
   ArrowUpRight,
-  Banknote,
   Clock3,
   Inbox,
   Plus,
@@ -19,7 +18,6 @@ import { PageHeader } from "@/components/page-header";
 import { PlayerAvatar } from "@/components/player-avatar";
 import { RoomCard } from "@/components/room-card";
 import { StatCard } from "@/components/stat-card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { formatCents } from "@/lib/finance/money";
@@ -27,7 +25,6 @@ import { formatDate, formatDateTime, pluralize } from "@/lib/format";
 import { getRoomsForUser } from "@/lib/data/rooms";
 import {
   getFriendActivity,
-  getPendingSettlements,
   getProfileStats,
   getRecentResults,
 } from "@/lib/data/stats";
@@ -116,11 +113,10 @@ export default async function DashboardPage() {
     );
   }
 
-  const [stats, rooms, recent, pending, friendActivity] = await Promise.all([
+  const [stats, rooms, recent, friendActivity] = await Promise.all([
     getProfileStats(user.id),
     getRoomsForUser(user.id),
     getRecentResults(user.id, 5),
-    getPendingSettlements(user.id),
     getFriendActivity(user.id, 3),
   ]);
 
@@ -132,7 +128,7 @@ export default async function DashboardPage() {
       <PageHeader
         eyebrow="Dashboard"
         title={`Welcome back, ${firstName}`}
-        description="Your night so far — balances, rooms, and what still needs settling."
+        description="Your night so far — balances, rooms, and settlement plans."
         action={
           <Button asChild size="lg">
             <Link href="/rooms/new">
@@ -142,7 +138,7 @@ export default async function DashboardPage() {
         }
       />
 
-      <div className="grid gap-3 lg:grid-cols-[1.35fr_1fr]">
+      <div className="grid gap-3">
         <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 sm:p-6">
           <div className="pointer-events-none absolute -right-12 -top-16 size-48 rounded-full bg-primary/[0.06] blur-3xl" />
           <div className="relative">
@@ -190,60 +186,6 @@ export default async function DashboardPage() {
               </div>
             </div>
           </div>
-        </div>
-
-        <div className="rounded-2xl border border-border/80 bg-card p-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Banknote className="size-4 text-muted-foreground" />
-              <h2 className="text-sm font-bold">Settlements</h2>
-            </div>
-            {pending.length > 0 ? <Badge variant="gold">{pending.length} open</Badge> : null}
-          </div>
-
-          {pending.length === 0 ? (
-            <div className="flex h-[calc(100%-2rem)] min-h-32 flex-col items-center justify-center text-center">
-              <div className="mb-2 grid size-9 place-items-center rounded-xl bg-success/10 text-success">
-                <ReceiptText className="size-4" />
-              </div>
-              <p className="text-xs font-semibold">All square</p>
-              <p className="mt-1 max-w-[210px] text-[11px] leading-relaxed text-muted-foreground">
-                No pending transfers. Your recent sessions are settled.
-              </p>
-            </div>
-          ) : (
-            <div className="mt-3 space-y-2">
-              {pending.slice(0, 3).map((settlement) => (
-                <Link
-                  key={settlement.transferId}
-                  href={`/rooms/${settlement.roomId}/session/${settlement.sessionId}`}
-                  className="flex items-center gap-3 rounded-xl border border-border/70 bg-white/[0.02] px-3 py-2.5 transition-colors hover:border-white/15"
-                >
-                  <span
-                    className={`grid size-8 shrink-0 place-items-center rounded-lg ${
-                      settlement.direction === "to_pay"
-                        ? "bg-danger/10 text-danger"
-                        : "bg-success/10 text-success"
-                    }`}
-                  >
-                    <ArrowUpRight className="size-3.5" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-semibold">
-                      {settlement.direction === "to_pay" ? "You pay" : "You receive from"}{" "}
-                      {settlement.counterpartName}
-                    </span>
-                    <span className="block truncate text-[10px] text-muted-foreground">
-                      {settlement.roomName} · <span className="capitalize">{settlement.status}</span>
-                    </span>
-                  </span>
-                  <span className="numeral text-xs font-bold">
-                    {formatCents(settlement.amountCents, settlement.currencySymbol)}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          )}
         </div>
       </div>
 

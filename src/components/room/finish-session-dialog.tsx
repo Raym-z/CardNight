@@ -60,8 +60,8 @@ export function FinishSessionDialog({
           </div>
           <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground">
             <Sparkles className="mt-0.5 size-3.5 shrink-0 text-primary" />
-            The settlement engine will consolidate debts automatically. Marking transfers paid later
-            does not change these balances.
+            The settlement engine will consolidate debts automatically. The plan is read-only and
+            never changes these balances.
           </p>
 
           {state.error ? (

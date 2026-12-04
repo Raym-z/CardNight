@@ -11,8 +11,6 @@ export type ParticipantRow = Database["public"]["Tables"]["room_participants"]["
 export type SessionRow = Database["public"]["Tables"]["game_sessions"]["Row"];
 export type RoundRow = Database["public"]["Tables"]["game_rounds"]["Row"];
 export type TransactionRow = Database["public"]["Tables"]["game_transactions"]["Row"];
-export type SettlementRow = Database["public"]["Tables"]["settlements"]["Row"];
-export type SettlementTransferRow = Database["public"]["Tables"]["settlement_transfers"]["Row"];
 export type RoundEntryRow = Database["public"]["Tables"]["round_player_entries"]["Row"];
 export type RoundCorrectionRow = Database["public"]["Tables"]["round_entry_corrections"]["Row"];
 
@@ -104,20 +102,15 @@ export type SettlementTransferView = {
   fromName: string;
   toName: string;
   amountCents: number;
-  status: SettlementTransferRow["status"];
-  paidAt: string | null;
-  confirmedAt: string | null;
 };
 
 export type SettlementView = {
   id: string;
-  status: SettlementRow["status"];
   totalCents: number;
   transferCount: number;
   optimizedTransfers: SettlementTransferView[];
   individualDebts: IndividualDebt[];
   savedTransfers: number;
-  settledAt: string | null;
 };
 
 export type RoomOverview = {
@@ -432,9 +425,6 @@ export async function getSessionDetails(
       fromName: standingById.get(transfer.from_participant_id)?.displayName ?? "Unknown",
       toName: standingById.get(transfer.to_participant_id)?.displayName ?? "Unknown",
       amountCents: Number(transfer.amount_cents),
-      status: transfer.status,
-      paidAt: transfer.paid_at,
-      confirmedAt: transfer.confirmed_at,
     }));
 
     const debtsFromJson = Array.isArray(settlement.individual_debts)
@@ -472,13 +462,11 @@ export async function getSessionDetails(
 
     settlementView = {
       id: settlement.id,
-      status: settlement.status,
       totalCents: Number(settlement.total_cents),
       transferCount: settlement.transfer_count,
       optimizedTransfers: optimized,
       individualDebts,
       savedTransfers: Math.max(0, individualDebts.length - optimized.length),
-      settledAt: settlement.settled_at,
     };
   }
 

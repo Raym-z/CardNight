@@ -284,22 +284,6 @@ export async function cancelSessionAction(sessionId: string): Promise<ActionResu
   return { ok: true };
 }
 
-export async function markTransferPaidAction(transferId: string): Promise<ActionResult> {
-  await requireUser();
-  const { supabase } = await getAuthContext();
-  const { error } = await supabase.rpc("mark_transfer_paid", { p_transfer_id: transferId });
-  if (error) return { ok: false, error: errorMessage(error) };
-  return { ok: true };
-}
-
-export async function confirmTransferAction(transferId: string): Promise<ActionResult> {
-  await requireUser();
-  const { supabase } = await getAuthContext();
-  const { error } = await supabase.rpc("confirm_transfer", { p_transfer_id: transferId });
-  if (error) return { ok: false, error: errorMessage(error) };
-  return { ok: true };
-}
-
 export async function completeSessionAction(
   _prev: FormState,
   formData: FormData,

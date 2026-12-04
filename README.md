@@ -17,7 +17,7 @@ No card dealing, no hand evaluation, no slot-machine gimmicks — just an honest
 - **Fixed currency choices** — each room uses IDR, USD, SGD, or EUR.
 - **Guest leaderboard identities** — guests are ranked by their anonymous session, with their latest completed-game name, without a claim flow.
 - **Registered identity** with unique display names, avatars, friendships, lifetime stats, and leaderboards.
-- **Full history** with paginated round-by-round bets, results, corrections, and settlement status.
+- **Full history** with paginated round-by-round bets, results, corrections, and settlement plans.
 - **Mobile-first active-session UI** with large touch targets, one-tap result buttons, and dealer review.
 
 ## Stack
@@ -182,7 +182,7 @@ Only net results are recorded — the original stake is never a separate payment
 - A finalized round creates one transfer per non-zero player net: a player win is paid by the dealer, and a player loss is paid to the dealer. The dealer’s balance is always the inverse of the combined player results.
 - Transactions are **append-only**. Corrections insert a reversal entry and mark the original reversed; nothing is overwritten.
 - Completed and cancelled sessions are immutable at the database level.
-- Settlement payments are tracked separately and **never** modify game balances.
+- Settlement plans are derived from the ledger and **never** modify game balances.
 
 Read [docs/FINANCIAL-MODEL.md](docs/FINANCIAL-MODEL.md) for the exact settlement algorithm and test matrix.
 

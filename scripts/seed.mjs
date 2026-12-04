@@ -288,7 +288,6 @@ async function seedCompletedSession(room, participants) {
       .from("settlements")
       .insert({
         session_id: session.id,
-        status: "open",
         total_cents: 2000,
         transfer_count: 2,
         individual_debts: individualDebts,
@@ -298,7 +297,7 @@ async function seedCompletedSession(room, participants) {
     "settlement",
   );
 
-  const transferOne = assert(
+  assert(
     await admin
       .from("settlement_transfers")
       .insert({
@@ -306,13 +305,10 @@ async function seedCompletedSession(room, participants) {
         from_participant_id: seats.get(participants[3].id).id,
         to_participant_id: seats.get(participants[0].id).id,
         amount_cents: 1500,
-        status: "confirmed",
-        paid_at: new Date(Date.now() - 20 * 60 * 60 * 1000).toISOString(),
-        confirmed_at: new Date(Date.now() - 19 * 60 * 60 * 1000).toISOString(),
       })
       .select("*")
       .single(),
-    "confirmed transfer",
+    "settlement transfer",
   );
 
   assert(
@@ -321,10 +317,8 @@ async function seedCompletedSession(room, participants) {
       from_participant_id: seats.get(participants[1].id).id,
       to_participant_id: seats.get(participants[0].id).id,
       amount_cents: 500,
-      status: "paid",
-      paid_at: new Date(Date.now() - 18 * 60 * 60 * 1000).toISOString(),
     }),
-    "pending transfer",
+    "second settlement transfer",
   );
 
   assert(
@@ -339,7 +333,7 @@ async function seedCompletedSession(room, participants) {
     "complete session",
   );
 
-  return { session, transferOne };
+  return { session };
 }
 
 async function seedActiveSession(room, participants) {
