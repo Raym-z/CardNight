@@ -450,7 +450,7 @@ export function TransactionComposer({
                     placeholder="0"
                     value={amount}
                     onChange={(event) => setAmount(event.target.value)}
-                    className="numeral h-14 pl-10 text-2xl font-bold"
+                    className="numeral h-14 pl-16 text-2xl font-bold"
                     autoComplete="off"
                   />
                 </div>
@@ -462,8 +462,7 @@ export function TransactionComposer({
                       onClick={() => setAmount(String(value))}
                       className="rounded-lg border border-border px-2.5 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
                     >
-                      {currencySymbol}
-                      {value}
+                      {formatCents(value * 100, currencySymbol)}
                     </button>
                   ))}
                 </div>

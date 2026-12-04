@@ -106,7 +106,7 @@ async function createRoom(client, name) {
     await client.rpc("create_room", {
       p_name: name,
       p_code: code,
-      p_currency_symbol: "$",
+      p_currency_symbol: "USD",
       p_starting_balance_cents: 0,
       p_max_players: null,
       p_visibility: "private",

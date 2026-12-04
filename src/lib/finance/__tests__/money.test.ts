@@ -69,6 +69,13 @@ describe("formatting", () => {
     expect(formatCompactCents(-250000)).toBe("−$2.5k");
   });
 
+  it("spaces ISO currency codes away from amounts", () => {
+    expect(formatCents(2000, "USD")).toBe("USD 20");
+    expect(formatCents(2000, "IDR")).toBe("IDR 20");
+    expect(formatSignedCents(-2000, "EUR")).toBe("−EUR 20");
+    expect(formatCompactCents(150000, "SGD")).toBe("SGD 1.5k");
+  });
+
   it("rejects non-integer cents", () => {
     expect(() => assertCents(1.5)).toThrow(MoneyError);
     expect(() => formatCents(Number.NaN)).toThrow(MoneyError);

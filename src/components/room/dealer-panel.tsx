@@ -300,7 +300,7 @@ export function DealerPanel({
                   inputMode="decimal"
                   value={minAmount}
                   onChange={(event) => setMinAmount(event.target.value)}
-                  className="numeral pl-7 font-bold"
+                  className="numeral pl-14 font-bold"
                 />
               </div>
             </div>
@@ -315,7 +315,7 @@ export function DealerPanel({
                   inputMode="decimal"
                   value={maxAmount}
                   onChange={(event) => setMaxAmount(event.target.value)}
-                  className="numeral pl-7 font-bold"
+                  className="numeral pl-14 font-bold"
                 />
               </div>
             </div>

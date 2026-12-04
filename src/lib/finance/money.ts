@@ -1,3 +1,5 @@
+import { currencyPrefix } from "@/lib/finance/currency";
+
 /**
  * Money is represented as integer minor units (cents) everywhere. No floating
  * point arithmetic is ever used to compute a balance.
@@ -49,7 +51,7 @@ export function formatCents(cents: number, symbol = "$"): string {
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
   }).format(absolute / 100);
-  return `${symbol}${amount}`;
+  return `${currencyPrefix(symbol)}${amount}`;
 }
 
 export function formatSignedCents(cents: number, symbol = "$"): string {
@@ -62,13 +64,14 @@ export function formatCompactCents(cents: number, symbol = "$"): string {
   assertCents(cents);
   const absolute = Math.abs(cents);
   const prefix = cents < 0 ? "−" : "";
+  const currency = currencyPrefix(symbol);
   if (absolute < 100_000) return `${prefix}${formatCents(absolute, symbol)}`;
   if (absolute < 100_000_000) {
     const value = absolute / 100_000;
-    return `${prefix}${symbol}${value.toFixed(value >= 10 ? 0 : 1)}k`;
+    return `${prefix}${currency}${value.toFixed(value >= 10 ? 0 : 1)}k`;
   }
   const value = absolute / 100_000_000;
-  return `${prefix}${symbol}${value.toFixed(value >= 10 ? 0 : 1)}m`;
+  return `${prefix}${currency}${value.toFixed(value >= 10 ? 0 : 1)}m`;
 }
 
 /** Formats a whole percentage from an integer ratio (0-1). */

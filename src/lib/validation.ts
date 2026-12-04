@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { CURRENCY_CODES } from "@/lib/finance/currency";
+
 export const displayNameSchema = z
   .string()
   .trim()
@@ -39,7 +41,7 @@ export const roomSchema = z.object({
     .max(64, "Password must be 64 characters or fewer")
     .optional()
     .transform((value) => value?.trim() || undefined),
-  currencySymbol: z.string().trim().min(1, "Choose a currency symbol").max(3),
+  currencySymbol: z.enum(CURRENCY_CODES, { message: "Choose a currency" }),
   startingBalance: z.string().trim().default("0"),
   maxPlayers: z
     .string()

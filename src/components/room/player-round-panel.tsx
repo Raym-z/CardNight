@@ -260,7 +260,7 @@ export function PlayerRoundPanel({
                 placeholder="0"
                 value={betAmount}
                 onChange={(event) => setBetAmount(event.target.value)}
-                className="numeral h-14 pl-10 text-2xl font-bold"
+                className="numeral h-14 pl-16 text-2xl font-bold"
                 autoComplete="off"
               />
             </div>
@@ -441,7 +441,7 @@ export function PlayerRoundPanel({
                     placeholder="35 or -10"
                     value={manualAmount}
                     onChange={(event) => setManualAmount(event.target.value)}
-                    className="numeral h-12 pl-10 text-xl font-bold"
+                    className="numeral h-12 pl-16 text-xl font-bold"
                     autoComplete="off"
                   />
                 </div>

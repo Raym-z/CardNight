@@ -20,6 +20,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import {
+  CURRENCY_OPTIONS,
+  DEFAULT_CURRENCY,
+  isCurrencyCode,
+} from "@/lib/finance/currency";
 
 export function RoomSettingsDialog({
   roomId,
@@ -40,6 +45,7 @@ export function RoomSettingsDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState(updateRoomAction, initialFormState);
+  const currentCurrency = isCurrencyCode(currencySymbol) ? currencySymbol : DEFAULT_CURRENCY;
 
   useEffect(() => {
     if (state.success) {
@@ -85,13 +91,18 @@ export function RoomSettingsDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="room-currency">Currency</Label>
-              <Input
-                id="room-currency"
-                name="currencySymbol"
-                defaultValue={currencySymbol}
-                maxLength={3}
-                required
-              />
+              <Select name="currencySymbol" defaultValue={currentCurrency}>
+                <SelectTrigger id="room-currency">
+                  <SelectValue placeholder="Choose a currency" />
+                </SelectTrigger>
+                <SelectContent>
+                  {CURRENCY_OPTIONS.map((currency) => (
+                    <SelectItem key={currency.value} value={currency.value}>
+                      {currency.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="room-starting">Starting stack</Label>

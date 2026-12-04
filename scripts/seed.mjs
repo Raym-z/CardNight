@@ -127,7 +127,7 @@ async function createRoom({ name, code, owner, visibility = "private" }) {
         code,
         owner_id: owner.id,
         game_type: "blackjack",
-        currency_symbol: "$",
+        currency_symbol: "USD",
         starting_balance_cents: 0,
         visibility,
         max_players: visibility === "public" ? 8 : null,

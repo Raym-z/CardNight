@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CURRENCY_OPTIONS, DEFAULT_CURRENCY } from "@/lib/finance/currency";
 
 export function CreateRoomForm() {
   const [state, formAction, pending] = useActionState(createRoomAction, initialFormState);
@@ -36,16 +37,20 @@ export function CreateRoomForm() {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="currencySymbol">Currency</Label>
-          <Input
-            id="currencySymbol"
-            name="currencySymbol"
-            defaultValue="$"
-            maxLength={3}
-            required
-            aria-describedby="currency-hint"
-          />
+          <Select name="currencySymbol" defaultValue={DEFAULT_CURRENCY}>
+            <SelectTrigger id="currencySymbol">
+              <SelectValue placeholder="Choose a currency" />
+            </SelectTrigger>
+            <SelectContent>
+              {CURRENCY_OPTIONS.map((currency) => (
+                <SelectItem key={currency.value} value={currency.value}>
+                  {currency.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <p id="currency-hint" className="text-[11px] text-muted-foreground">
-            Symbol shown next to every amount.
+            Used next to every amount in this room.
           </p>
         </div>
         <div className="space-y-1.5">

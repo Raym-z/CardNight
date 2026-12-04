@@ -508,7 +508,7 @@ export function DealerReviewPanel({
                     value={correctionManual}
                     onChange={(event) => setCorrectionManual(event.target.value)}
                     placeholder="35 or -10"
-                    className="numeral pl-7 font-bold"
+                    className="numeral pl-14 font-bold"
                   />
                 </div>
                 {correctionManualError ? (

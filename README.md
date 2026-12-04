@@ -14,6 +14,7 @@ No card dealing, no hand evaluation, no slot-machine gimmicks — just an honest
 - **Optimized debt settlement** using an exact minimum-transfer solver for groups up to 14, with a greedy fallback.
 - **Individual debts view** preserved alongside the optimized plan.
 - **Guest-first joining** — one tap, funny name, DiceBear avatar, no account.
+- **Fixed currency choices** — each room uses IDR, USD, SGD, or EUR.
 - **Guest leaderboard identities** — guests are ranked by their anonymous session, with their latest completed-game name, without a claim flow.
 - **Registered identity** with unique display names, avatars, friendships, lifetime stats, and leaderboards.
 - **Full history** with round-by-round bets, results, corrections, and settlement status.
