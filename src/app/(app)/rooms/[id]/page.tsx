@@ -255,9 +255,6 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
               <span className="font-mono text-lg font-bold tracking-[0.22em]">{room.code}</span>
               <CopyButton value={inviteUrl} label="Copy invite link" className="ml-auto" />
             </div>
-            <Button asChild variant="secondary" className="mt-2 w-full">
-              <Link href={`/join/${room.code}`}>Open invite page</Link>
-            </Button>
             <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
               Anyone with the link can join as a guest. Registered players keep their lifetime
               identity.
