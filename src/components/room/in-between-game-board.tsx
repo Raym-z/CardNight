@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
   Ban,
   Coins,
+  GripVertical,
   Loader2,
   Maximize2,
   Minus,
+  Pencil,
+  Play,
   Plus,
   RotateCcw,
   Share2,
@@ -48,6 +51,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -88,6 +98,17 @@ function nextActiveTurnId(
   );
   if (index < 0) return active[0]?.sessionParticipantId ?? null;
   return active[(index + 1) % active.length]?.sessionParticipantId ?? null;
+}
+
+function moveItem<T>(items: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) {
+    return items;
+  }
+  const next = [...items];
+  const [item] = next.splice(from, 1);
+  if (item === undefined) return items;
+  next.splice(to, 0, item);
+  return next;
 }
 
 function BetComposer({
@@ -277,6 +298,11 @@ export function InBetweenGameBoard({
   const [pending, setPending] = useState(false);
   const [tableMode, setTableMode] = useState(false);
   const [optimisticTurnId, setOptimisticTurnId] = useState<string | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dragOrder, setDragOrder] = useState<string[] | null>(null);
+  const longPressTimer = useRef<number | null>(null);
+  const rowRefs = useRef(new Map<string, HTMLDivElement>());
+  const dragRowRects = useRef(new Map<string, { top: number; height: number }>());
 
   const [betInput, setBetInput] = useState("");
   const [collectOpen, setCollectOpen] = useState(false);
@@ -288,10 +314,17 @@ export function InBetweenGameBoard({
   const [adjustAmount, setAdjustAmount] = useState("");
   const [adjustNote, setAdjustNote] = useState("");
 
-  const orderedSeats = useMemo(
+  const serverOrderedSeats = useMemo(
     () => [...seats].sort((a, b) => a.turnOrder - b.turnOrder),
     [seats],
   );
+  const orderedSeats = useMemo(() => {
+    if (!dragOrder) return serverOrderedSeats;
+    const byId = new Map(serverOrderedSeats.map((seat) => [seat.sessionParticipantId, seat]));
+    return dragOrder
+      .map((id) => byId.get(id))
+      .filter((seat): seat is InBetweenSeatView => Boolean(seat));
+  }, [serverOrderedSeats, dragOrder]);
   const currentSeats = useMemo(
     () => orderedSeats.filter((seat) => seat.isInCurrentPot),
     [orderedSeats],
@@ -325,6 +358,22 @@ export function InBetweenGameBoard({
   useEffect(() => {
     setBetInput("");
   }, [effectiveTurnParticipantId, activePot?.id]);
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimer.current !== null) {
+        window.clearTimeout(longPressTimer.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!dragOrder || dragId) return;
+    const serverIds = serverOrderedSeats.map((seat) => seat.sessionParticipantId);
+    if (serverIds.join(",") === dragOrder.join(",")) {
+      setDragOrder(null);
+    }
+  }, [serverOrderedSeats, dragOrder, dragId]);
 
   async function run(
     action: () => Promise<{ ok: boolean; error?: string }>,
@@ -397,6 +446,115 @@ export function InBetweenGameBoard({
       outcome === "win" ? "Win recorded" : "Loss recorded",
     );
     if (ok) setBetInput("");
+  }
+
+  function beginDrag(
+    seat: InBetweenSeatView,
+    pointerId: number,
+    element: HTMLButtonElement,
+  ) {
+    try {
+      element.setPointerCapture(pointerId);
+    } catch {
+      // Pointer capture can fail if the browser already cancelled the pointer.
+    }
+    dragRowRects.current = new Map(
+      serverOrderedSeats.flatMap((item) => {
+        const row = rowRefs.current.get(item.sessionParticipantId);
+        if (!row) return [];
+        const rect = row.getBoundingClientRect();
+        return [[item.sessionParticipantId, { top: rect.top, height: rect.height }] as const];
+      }),
+    );
+    setDragId(seat.sessionParticipantId);
+    setDragOrder(serverOrderedSeats.map((item) => item.sessionParticipantId));
+  }
+
+  function handleDragPointerDown(
+    event: ReactPointerEvent<HTMLButtonElement>,
+    seat: InBetweenSeatView,
+  ) {
+    if (!isOwner || disabled) return;
+    const element = event.currentTarget;
+    const pointerId = event.pointerId;
+
+    if (event.pointerType === "mouse") {
+      event.preventDefault();
+      beginDrag(seat, pointerId, element);
+      return;
+    }
+
+    if (longPressTimer.current !== null) {
+      window.clearTimeout(longPressTimer.current);
+    }
+    longPressTimer.current = window.setTimeout(() => {
+      longPressTimer.current = null;
+      beginDrag(seat, pointerId, element);
+    }, 320);
+  }
+
+  function handleDragPointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!dragId) return;
+    event.preventDefault();
+    const order = dragOrder ?? serverOrderedSeats.map((item) => item.sessionParticipantId);
+    if (order.length === 0) return;
+
+    let target = order.length - 1;
+    for (let index = 0; index < order.length; index += 1) {
+      const stored = dragRowRects.current.get(order[index]!);
+      const element = rowRefs.current.get(order[index]!);
+      const rect = stored ?? element?.getBoundingClientRect();
+      if (!rect) continue;
+      if (event.clientY < rect.top + rect.height / 2) {
+        target = index;
+        break;
+      }
+    }
+
+    const from = order.indexOf(dragId);
+    if (from < 0 || from === target) return;
+    setDragOrder(moveItem(order, from, target));
+  }
+
+  async function handleDragPointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (longPressTimer.current !== null) {
+      window.clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+    if (!dragId) return;
+
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // Ignore release failures after a cancelled pointer.
+    }
+
+    const finalOrder = dragOrder;
+    setDragId(null);
+    dragRowRects.current.clear();
+    if (!finalOrder) return;
+
+    const serverIds = serverOrderedSeats.map((seat) => seat.sessionParticipantId);
+    if (finalOrder.join(",") === serverIds.join(",")) {
+      setDragOrder(null);
+      return;
+    }
+
+    const ok = await run(
+      () => reorderInBetweenSeatsAction({ sessionId, participantIds: finalOrder }),
+      "Turn order updated",
+    );
+    if (!ok) setDragOrder(null);
+  }
+
+  function handleDragPointerCancel() {
+    if (longPressTimer.current !== null) {
+      window.clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+    setDragId(null);
+    setDragOrder(null);
+    dragRowRects.current.clear();
   }
 
   async function skipCurrentTurn() {
@@ -695,7 +853,7 @@ export function InBetweenGameBoard({
             <div>
               <h2 className="text-sm font-bold">Turn order</h2>
               <p className="text-[11px] text-muted-foreground">
-                Clockwise. The host can change the order.
+                Clockwise. Drag the handle or use the arrows to reorder.
               </p>
             </div>
             <Badge variant="secondary">{orderedSeats.length}</Badge>
@@ -705,18 +863,44 @@ export function InBetweenGameBoard({
             {orderedSeats.map((seat, index) => {
               const isCurrent = seat.sessionParticipantId === effectiveTurnParticipantId;
               const isViewer = seat.sessionParticipantId === viewerSeatId;
+              const isDragging = seat.sessionParticipantId === dragId;
               return (
                 <div
                   key={seat.sessionParticipantId}
+                  ref={(element) => {
+                    if (element) {
+                      rowRefs.current.set(seat.sessionParticipantId, element);
+                    } else {
+                      rowRefs.current.delete(seat.sessionParticipantId);
+                    }
+                  }}
                   className={cn(
-                    "rounded-xl border px-3 py-2.5 transition-colors",
-                    isCurrent
-                      ? "border-primary/40 bg-primary/[0.06]"
-                      : "border-border/70 bg-white/[0.015]",
+                    "rounded-xl border px-2.5 py-2.5 transition-colors",
+                    isDragging
+                      ? "border-primary/60 bg-primary/[0.09] shadow-lg"
+                      : isCurrent
+                        ? "border-primary/40 bg-primary/[0.06]"
+                        : "border-border/70 bg-white/[0.015]",
                   )}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <span className="numeral w-4 text-center text-[10px] font-bold text-muted-foreground">
+                  <div className="flex items-center gap-2">
+                    {isOwner ? (
+                      <button
+                        type="button"
+                        aria-label={`Drag ${seat.displayName} to reorder`}
+                        title="Drag to reorder"
+                        disabled={disabled}
+                        className="touch-none shrink-0 cursor-grab rounded p-1 text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-40"
+                        onPointerDown={(event) => handleDragPointerDown(event, seat)}
+                        onPointerMove={handleDragPointerMove}
+                        onPointerUp={handleDragPointerUp}
+                        onPointerCancel={handleDragPointerCancel}
+                        onContextMenu={(event) => event.preventDefault()}
+                      >
+                        <GripVertical className="size-4" />
+                      </button>
+                    ) : null}
+                    <span className="numeral w-4 shrink-0 text-center text-[10px] font-bold text-muted-foreground">
                       {index + 1}
                     </span>
                     <PlayerAvatar
@@ -727,9 +911,45 @@ export function InBetweenGameBoard({
                     />
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-1.5 truncate text-xs font-semibold">
-                        {seat.displayName}
+                        <span className="truncate">{seat.displayName}</span>
                         {isViewer ? (
-                          <span className="text-[9px] uppercase text-primary">you</span>
+                          <span className="shrink-0 text-[9px] uppercase text-primary">you</span>
+                        ) : null}
+                        {isOwner ? (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <button
+                                type="button"
+                                aria-label={`Edit ${seat.displayName}`}
+                                className="grid size-5 shrink-0 place-items-center rounded text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+                              >
+                                <Pencil className="size-3" />
+                              </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start">
+                              <DropdownMenuItem
+                                disabled={disabled || isCurrent || !seat.isInCurrentPot}
+                                onClick={() => setTurn(seat)}
+                              >
+                                <Play className="size-3.5" /> Set as current turn
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                disabled={disabled}
+                                onClick={() => toggleParticipation(seat)}
+                              >
+                                {seat.wantsNextPot ? (
+                                  <>
+                                    <Ban className="size-3.5" /> Sit out next pot
+                                  </>
+                                ) : (
+                                  <>
+                                    <UserCheck className="size-3.5" /> Rejoin next pot
+                                  </>
+                                )}
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         ) : null}
                       </p>
                       <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[9px] text-muted-foreground">
@@ -747,7 +967,7 @@ export function InBetweenGameBoard({
                     </div>
                     <span
                       className={cn(
-                        "numeral text-[11px] font-bold",
+                        "numeral shrink-0 text-[11px] font-bold",
                         seat.netCents > 0
                           ? "text-success"
                           : seat.netCents < 0
@@ -758,13 +978,13 @@ export function InBetweenGameBoard({
                       {formatSignedCents(seat.netCents, currencySymbol)}
                     </span>
                     {isOwner ? (
-                      <span className="flex flex-col">
+                      <span className="flex shrink-0 flex-col items-center justify-center">
                         <button
                           type="button"
                           className="rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30"
                           disabled={disabled || index === 0}
                           onClick={() => moveSeat(index, -1)}
-                          aria-label="Move up"
+                          aria-label={`Move ${seat.displayName} up`}
                         >
                           <ArrowUp className="size-3" />
                         </button>
@@ -773,83 +993,13 @@ export function InBetweenGameBoard({
                           className="rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30"
                           disabled={disabled || index === orderedSeats.length - 1}
                           onClick={() => moveSeat(index, 1)}
-                          aria-label="Move down"
+                          aria-label={`Move ${seat.displayName} down`}
                         >
                           <ArrowDown className="size-3" />
                         </button>
                       </span>
                     ) : null}
                   </div>
-
-                  {seat.isInCurrentPot ? (
-                    <div className="mt-2 flex flex-wrap gap-1.5 pl-6">
-                      {isOwner ? (
-                        <>
-                          {isCurrent ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7 px-2 text-[11px]"
-                              disabled={disabled}
-                              onClick={skipCurrentTurn}
-                            >
-                              <SkipForward className="size-3" /> Skip
-                            </Button>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-7 px-2 text-[11px]"
-                              disabled={disabled}
-                              onClick={() => setTurn(seat)}
-                            >
-                              Set turn
-                            </Button>
-                          )}
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 px-2 text-[11px]"
-                            disabled={disabled}
-                            onClick={() => toggleParticipation(seat)}
-                          >
-                            <Ban className="size-3" /> {seat.wantsNextPot ? "Sit out" : "Rejoin"}
-                          </Button>
-                        </>
-                      ) : (
-                        <span className="text-[10px] text-muted-foreground">
-                          {isCurrent ? "Their turn" : "Waiting for their turn"}
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="mt-2 flex flex-wrap items-center gap-2 pl-6">
-                      <span className="text-[10px] text-muted-foreground">
-                        {seat.wantsNextPot
-                          ? "Joins the next pot."
-                          : "Sitting out until they rejoin."}
-                      </span>
-                      {isOwner || isViewer ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 px-2 text-[11px]"
-                          disabled={disabled}
-                          onClick={() => toggleParticipation(seat)}
-                        >
-                          {seat.wantsNextPot ? (
-                            <>
-                              <Ban className="size-3" /> Sit out
-                            </>
-                          ) : (
-                            <>
-                              <UserCheck className="size-3" /> Rejoin
-                            </>
-                          )}
-                        </Button>
-                      ) : null}
-                    </div>
-                  )}
                 </div>
               );
             })}
