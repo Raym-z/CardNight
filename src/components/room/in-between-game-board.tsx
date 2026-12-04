@@ -341,7 +341,7 @@ export function InBetweenGameBoard({
         toast.error(result.error ?? "Something went wrong");
         return false;
       }
-      toast.success(success);
+      if (success) toast.success(success);
       router.refresh();
       return true;
     } catch (error) {
@@ -408,7 +408,7 @@ export function InBetweenGameBoard({
           sessionId,
           idempotencyKey: idempotencyKey(),
         }),
-      "Turn skipped",
+      "",
     );
     if (!ok) setOptimisticTurnId(previousOptimisticTurnId);
   }
