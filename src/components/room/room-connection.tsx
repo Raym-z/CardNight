@@ -12,6 +12,7 @@ import {
 import { useRouter } from "next/navigation";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { RefreshCw, Wifi, WifiOff } from "lucide-react";
+import { toast } from "sonner";
 
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
@@ -461,7 +462,29 @@ export function ConnectionStatus({ className }: { className?: string }) {
 
 function ConnectionBanner() {
   const { state, reconnect, automaticRetriesExhausted } = useRoomConnection();
-  if (state === "connected") return null;
+
+  useEffect(() => {
+    if (state !== "syncing") {
+      toast.dismiss("room-sync");
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      toast.loading("Syncing latest room state", {
+        id: "room-sync",
+        description:
+          "Fetching the authoritative participants, dealer, balances, and transactions.",
+        duration: Infinity,
+      });
+    }, 200);
+
+    return () => {
+      window.clearTimeout(timer);
+      toast.dismiss("room-sync");
+    };
+  }, [state]);
+
+  if (state === "connected" || state === "syncing") return null;
 
   const content =
     state === "offline"
@@ -472,22 +495,14 @@ function ConnectionBanner() {
           action: "Retry now",
           icon: WifiOff,
         }
-      : state === "syncing"
-        ? {
-            title: "Syncing latest room state",
-            description:
-              "Fetching the authoritative participants, dealer, balances, and transactions.",
-            action: null,
-            icon: RefreshCw,
-          }
-        : {
-            title: "Reconnecting",
-            description: automaticRetriesExhausted
-              ? "Automatic recovery paused after several attempts. Check your connection and reconnect manually."
-              : "Live updates are paused. Retrying automatically with backoff.",
-            action: "Reconnect now",
-            icon: RefreshCw,
-          };
+      : {
+          title: "Reconnecting",
+          description: automaticRetriesExhausted
+            ? "Automatic recovery paused after several attempts. Check your connection and reconnect manually."
+            : "Live updates are paused. Retrying automatically with backoff.",
+          action: "Reconnect now",
+          icon: RefreshCw,
+        };
 
   const Icon = content.icon;
 
@@ -503,10 +518,7 @@ function ConnectionBanner() {
       )}
     >
       <Icon
-        className={cn(
-          "size-4 shrink-0",
-          (state === "reconnecting" || state === "syncing") && "animate-spin",
-        )}
+        className={cn("size-4 shrink-0", state === "reconnecting" && "animate-spin")}
       />
       <div className="min-w-0 flex-1">
         <p className="font-bold">{content.title}</p>
