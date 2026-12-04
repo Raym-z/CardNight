@@ -1,8 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { ChevronDown, Loader2, RotateCcw, Spade } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  RotateCcw,
+  Search,
+  Spade,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { reverseTransactionAction } from "@/app/actions/session";
@@ -11,11 +20,14 @@ import { RoundEntryStatusBadge } from "@/components/room/round-status";
 import { useRoomConnection } from "@/components/room/room-connection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { formatCents, formatSignedCents } from "@/lib/finance/money";
 import { resultLabel } from "@/lib/finance/blackjack";
 import type { RoundView, TransactionView } from "@/lib/data/rooms";
 import { formatTime, pluralize } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
+const ROUNDS_PER_PAGE = 5;
 
 export function RoundHistory({
   rounds,
@@ -33,6 +45,66 @@ export function RoundHistory({
   const router = useRouter();
   const { canMutate } = useRoomConnection();
   const [reversingId, setReversingId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+
+  const transactionsByRound = useMemo(() => {
+    const map = new Map<string, TransactionView[]>();
+    transactions.forEach((transaction) => {
+      const current = map.get(transaction.roundId) ?? [];
+      current.push(transaction);
+      map.set(transaction.roundId, current);
+    });
+    return map;
+  }, [transactions]);
+
+  const filteredRounds = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return rounds;
+
+    const numericQuery = query.replace(/^#/, "").replace(/^round\s*/, "");
+    return rounds.filter((round) => {
+      if (/^\d+$/.test(numericQuery)) {
+        return String(round.roundNumber) === numericQuery;
+      }
+      if (round.dealerName.toLowerCase().includes(query)) return true;
+      if (round.entries.some((entry) => entry.displayName.toLowerCase().includes(query))) {
+        return true;
+      }
+      if (
+        round.corrections.some(
+          (correction) =>
+            correction.participantName.toLowerCase().includes(query) ||
+            correction.reason.toLowerCase().includes(query),
+        )
+      ) {
+        return true;
+      }
+      const roundTransactions = transactionsByRound.get(round.id) ?? [];
+      return roundTransactions.some(
+        (transaction) =>
+          transaction.fromName.toLowerCase().includes(query) ||
+          transaction.toName.toLowerCase().includes(query) ||
+          (transaction.note ?? "").toLowerCase().includes(query),
+      );
+    });
+  }, [rounds, search, transactionsByRound]);
+
+  const pageCount = Math.max(1, Math.ceil(filteredRounds.length / ROUNDS_PER_PAGE));
+  const currentPage = Math.min(page, pageCount);
+  const visibleRounds = filteredRounds.slice(
+    (currentPage - 1) * ROUNDS_PER_PAGE,
+    currentPage * ROUNDS_PER_PAGE,
+  );
+
+  useEffect(() => {
+    setPage((current) => Math.min(current, pageCount));
+  }, [pageCount]);
+
+  function updateSearch(value: string) {
+    setSearch(value);
+    setPage(1);
+  }
 
   async function reverse(transaction: TransactionView) {
     if (
@@ -67,15 +139,48 @@ export function RoundHistory({
 
   return (
     <div className="space-y-2">
-      {rounds.map((round) => {
-        const roundTransactions = transactions.filter(
-          (transaction) => transaction.roundId === round.id,
-        );
+      <div className="flex flex-col gap-2 rounded-2xl border border-border/70 bg-card p-3 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(event) => updateSearch(event.target.value)}
+            placeholder="Search round #, dealer, player, or note"
+            className="h-9 pl-9 pr-9 text-xs"
+            inputMode="search"
+            aria-label="Search rounds"
+          />
+          {search ? (
+            <button
+              type="button"
+              onClick={() => updateSearch("")}
+              aria-label="Clear round search"
+              className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+            >
+              <X className="size-3.5" />
+            </button>
+          ) : null}
+        </div>
+        <p className="shrink-0 text-[10px] font-semibold text-muted-foreground">
+          {search
+            ? `${filteredRounds.length} of ${pluralize(rounds.length, "round")}`
+            : pluralize(rounds.length, "round")}
+        </p>
+      </div>
+
+      {visibleRounds.length === 0 ? (
+        <div className="rounded-2xl border border-border/80 bg-card px-5 py-8 text-center text-xs text-muted-foreground">
+          No rounds match “{search.trim()}”.
+        </div>
+      ) : null}
+
+      {visibleRounds.map((round) => {
+        const roundTransactions = transactionsByRound.get(round.id) ?? [];
         const hasEntries = round.entries.length > 0;
         return (
           <details
             key={round.id}
-            open={round.status === "active"}
+            open={round.status === "active" || Boolean(search.trim())}
             className="group overflow-hidden rounded-2xl border border-border/80 bg-card [&_summary::-webkit-details-marker]:hidden"
           >
             <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 transition-colors hover:bg-white/[0.02] sm:px-5">
@@ -234,6 +339,30 @@ export function RoundHistory({
           </details>
         );
       })}
+
+      {pageCount > 1 ? (
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-border/70 bg-card px-3 py-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPage((current) => Math.max(1, current - 1))}
+            disabled={currentPage === 1}
+          >
+            <ChevronLeft className="size-3.5" /> Previous
+          </Button>
+          <span className="text-[10px] font-semibold text-muted-foreground">
+            Page {currentPage} of {pageCount}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPage((current) => Math.min(pageCount, current + 1))}
+            disabled={currentPage === pageCount}
+          >
+            Next <ChevronRight className="size-3.5" />
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

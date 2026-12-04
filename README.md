@@ -17,7 +17,7 @@ No card dealing, no hand evaluation, no slot-machine gimmicks — just an honest
 - **Fixed currency choices** — each room uses IDR, USD, SGD, or EUR.
 - **Guest leaderboard identities** — guests are ranked by their anonymous session, with their latest completed-game name, without a claim flow.
 - **Registered identity** with unique display names, avatars, friendships, lifetime stats, and leaderboards.
-- **Full history** with round-by-round bets, results, corrections, and settlement status.
+- **Full history** with paginated round-by-round bets, results, corrections, and settlement status.
 - **Mobile-first active-session UI** with large touch targets, one-tap result buttons, and dealer review.
 
 ## Stack
