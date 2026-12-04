@@ -55,18 +55,18 @@ describe("parseSignedAmountToCents", () => {
 
 describe("formatting", () => {
   it("formats cents with and without fractions", () => {
-    expect(formatCents(2000)).toBe("$20");
-    expect(formatCents(2050)).toBe("$20.50");
+    expect(formatCents(2000)).toBe("IDR 20");
+    expect(formatCents(2050)).toBe("IDR 20,50");
     expect(formatCents(-1550, "€")).toBe("€15.50");
-    expect(formatCents(123456789)).toBe("$1,234,567.89");
+    expect(formatCents(123456789)).toBe("IDR 1.234.567,89");
   });
 
   it("formats signed values and compact values", () => {
-    expect(formatSignedCents(2000)).toBe("+$20");
-    expect(formatSignedCents(-2000)).toBe("−$20");
-    expect(formatSignedCents(0)).toBe("$0");
-    expect(formatCompactCents(150000)).toBe("$1.5k");
-    expect(formatCompactCents(-250000)).toBe("−$2.5k");
+    expect(formatSignedCents(2000)).toBe("+IDR 20");
+    expect(formatSignedCents(-2000)).toBe("−IDR 20");
+    expect(formatSignedCents(0)).toBe("IDR 0");
+    expect(formatCompactCents(150000)).toBe("IDR 1.5k");
+    expect(formatCompactCents(-250000)).toBe("−IDR 2.5k");
   });
 
   it("spaces ISO currency codes away from amounts", () => {

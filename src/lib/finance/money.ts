@@ -1,4 +1,4 @@
-import { currencyPrefix } from "@/lib/finance/currency";
+import { DEFAULT_CURRENCY, currencyPrefix } from "@/lib/finance/currency";
 
 /**
  * Money is represented as integer minor units (cents) everywhere. No floating
@@ -43,7 +43,7 @@ export function parseSignedAmountToCents(raw: string): number | null {
   return negative ? -cents : cents;
 }
 
-export function formatCents(cents: number, symbol = "$"): string {
+export function formatCents(cents: number, symbol: string = DEFAULT_CURRENCY): string {
   assertCents(cents);
   const absolute = Math.abs(cents);
   const fractionDigits = absolute % 100 === 0 ? 0 : 2;
@@ -54,13 +54,13 @@ export function formatCents(cents: number, symbol = "$"): string {
   return `${currencyPrefix(symbol)}${amount}`;
 }
 
-export function formatSignedCents(cents: number, symbol = "$"): string {
+export function formatSignedCents(cents: number, symbol: string = DEFAULT_CURRENCY): string {
   assertCents(cents);
   const prefix = cents > 0 ? "+" : cents < 0 ? "−" : "";
   return `${prefix}${formatCents(cents, symbol)}`;
 }
 
-export function formatCompactCents(cents: number, symbol = "$"): string {
+export function formatCompactCents(cents: number, symbol: string = DEFAULT_CURRENCY): string {
   assertCents(cents);
   const absolute = Math.abs(cents);
   const prefix = cents < 0 ? "−" : "";

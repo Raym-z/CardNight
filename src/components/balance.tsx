@@ -1,9 +1,10 @@
+import { DEFAULT_CURRENCY } from "@/lib/finance/currency";
 import { formatCents, formatSignedCents } from "@/lib/finance/money";
 import { cn } from "@/lib/utils";
 
 export function Balance({
   cents,
-  symbol = "$",
+  symbol = DEFAULT_CURRENCY,
   signed = true,
   className,
   size = "md",
