@@ -30,7 +30,7 @@ export async function signUpAction(_prev: FormState, formData: FormData): Promis
 
   const { supabase, user } = await getAuthContext();
   // Never convert an anonymous guest session into the new permanent account:
-  // guest history stays attached to the guest identity and can be claimed later.
+  // guest history stays attached to the separate guest identity.
   if (user?.is_anonymous) {
     await supabase.auth.signOut();
   }

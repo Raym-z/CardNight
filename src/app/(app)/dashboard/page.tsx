@@ -32,7 +32,7 @@ import {
 export const metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
-  const { user, profile, isGuest } = await requireUser();
+  const { user, profile } = await requireUser();
 
   if (!profile) {
     const rooms = await getRoomsForUser(user.id);
@@ -41,7 +41,7 @@ export default async function DashboardPage() {
         <PageHeader
           eyebrow="Guest mode"
           title="Your game nights"
-          description="You're playing as a guest. Room balances work fully; lifetime stats need a permanent account."
+          description="You're playing as a guest. Room balances work fully, and completed sessions count toward the guest leaderboard in each room's currency. A permanent account keeps that identity across browsers."
           action={
             <Button asChild>
               <Link href="/register">Create an account</Link>
@@ -50,8 +50,9 @@ export default async function DashboardPage() {
         />
 
         <div className="rounded-2xl border border-gold/20 bg-gold/[0.05] px-4 py-3 text-[13px] leading-relaxed text-gold/90">
-          Guest identities are scoped to each room and never appear on the global leaderboard.
-          {isGuest ? " Your identity stays active in this browser session." : null}
+          Guest rows follow this browser&apos;s anonymous session and use your latest completed-game
+          name. Completed sessions appear on the leaderboard for the room&apos;s currency. A new
+          anonymous session starts a separate entry.
         </div>
 
         <section>
@@ -92,16 +93,16 @@ export default async function DashboardPage() {
             <h3 className="text-sm font-bold">Why register?</h3>
             <ul className="mt-3 space-y-2 text-xs leading-relaxed text-muted-foreground">
               <li className="flex gap-2">
-                <Trophy className="mt-0.5 size-3.5 shrink-0 text-gold" /> Keep lifetime winnings and
-                a leaderboard rank.
+                <Trophy className="mt-0.5 size-3.5 shrink-0 text-gold" /> Keep your lifetime
+                winnings and leaderboard rank across browsers.
               </li>
               <li className="flex gap-2">
                 <Users className="mt-0.5 size-3.5 shrink-0 text-primary" /> Add friends and compare
                 results.
               </li>
               <li className="flex gap-2">
-                <ReceiptText className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" /> Your guest
-                history can be claimed later.
+                <ReceiptText className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" /> Use one
+                name, avatar, and history in every room.
               </li>
             </ul>
             <Button asChild variant="secondary" className="mt-4 w-full">
