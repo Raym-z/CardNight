@@ -60,6 +60,25 @@ export async function getProfileStats(userId: string): Promise<ProfileStats> {
   return toStats(data);
 }
 
+/**
+ * Lifetime stats filtered to one currency, matching the leaderboard's scope.
+ * The all-currency `v_profile_stats` view is only suitable when a single
+ * currency symbol is displayed as a label.
+ */
+export async function getProfileStatsForCurrency(
+  userId: string,
+  currency: CurrencyCode,
+): Promise<ProfileStats> {
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from("v_leaderboard_stats")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("currency_symbol", currency)
+    .maybeSingle();
+  return toStats(data);
+}
+
 export type LeaderboardEntry = ProfileStats & {
   rank: number;
   userId: string;

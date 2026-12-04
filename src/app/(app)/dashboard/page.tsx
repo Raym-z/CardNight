@@ -20,19 +20,28 @@ import { RoomCard } from "@/components/room-card";
 import { StatCard } from "@/components/stat-card";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
+import { CURRENCY_CODES, DEFAULT_CURRENCY, isCurrencyCode } from "@/lib/finance/currency";
 import { formatCents } from "@/lib/finance/money";
 import { formatDate, formatDateTime, pluralize } from "@/lib/format";
 import { getRoomsForUser } from "@/lib/data/rooms";
 import {
   getFriendActivity,
-  getProfileStats,
+  getProfileStatsForCurrency,
   getRecentResults,
 } from "@/lib/data/stats";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Dashboard" };
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ currency?: string }>;
+}) {
   const { user, profile } = await requireUser();
+  const params = await searchParams;
+  const currencyParam = params.currency ?? "";
+  const currency = isCurrencyCode(currencyParam) ? currencyParam : DEFAULT_CURRENCY;
 
   if (!profile) {
     const rooms = await getRoomsForUser(user.id);
@@ -115,7 +124,7 @@ export default async function DashboardPage() {
   }
 
   const [stats, rooms, recent, friendActivity] = await Promise.all([
-    getProfileStats(user.id),
+    getProfileStatsForCurrency(user.id, currency),
     getRoomsForUser(user.id),
     getRecentResults(user.id, 5),
     getFriendActivity(user.id, 3),
@@ -129,13 +138,32 @@ export default async function DashboardPage() {
       <PageHeader
         eyebrow="Dashboard"
         title={`Welcome back, ${firstName}`}
-        description="Your night so far — balances, rooms, and settlement plans."
+        description={`Your night so far — ${currency} lifetime results, rooms, and settlement plans.`}
         action={
-          <Button asChild size="lg">
-            <Link href="/rooms/new">
-              <Plus className="size-4" /> Create room
-            </Link>
-          </Button>
+          <div className="flex flex-col items-stretch gap-2 sm:items-end">
+            <div className="flex rounded-xl border border-border bg-[#0e1014] p-1">
+              {CURRENCY_CODES.map((code) => (
+                <Link
+                  key={code}
+                  href={`/dashboard?currency=${code}`}
+                  aria-label={`Show lifetime stats in ${code}`}
+                  className={cn(
+                    "rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors",
+                    currency === code
+                      ? "bg-white/[0.08] text-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {code}
+                </Link>
+              ))}
+            </div>
+            <Button asChild size="lg">
+              <Link href="/rooms/new">
+                <Plus className="size-4" /> Create room
+              </Link>
+            </Button>
+          </div>
         }
       />
 
@@ -149,10 +177,10 @@ export default async function DashboardPage() {
                   Lifetime net
                 </p>
                 <div className="mt-2">
-                  <Balance cents={stats.netCents} size="hero" />
+                  <Balance cents={stats.netCents} symbol={currency} size="hero" />
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Across {pluralize(stats.sessionsPlayed, "completed session")}
+                  Across {pluralize(stats.sessionsPlayed, "completed session")} in {currency}
                 </p>
               </div>
               <span className="grid size-10 place-items-center rounded-xl border border-border bg-white/[0.03] text-muted-foreground">
@@ -166,7 +194,7 @@ export default async function DashboardPage() {
                   Won
                 </p>
                 <p className="numeral mt-1 text-sm font-bold text-success">
-                  {formatCents(stats.totalWinningsCents)}
+                  {formatCents(stats.totalWinningsCents, currency)}
                 </p>
               </div>
               <div className="border-x border-border/70 px-3">
@@ -174,7 +202,9 @@ export default async function DashboardPage() {
                   Lost
                 </p>
                 <p className="numeral mt-1 text-sm font-bold text-danger">
-                  {stats.totalLossesCents > 0 ? `−${formatCents(stats.totalLossesCents)}` : formatCents(0)}
+                  {stats.totalLossesCents > 0
+                    ? `−${formatCents(stats.totalLossesCents, currency)}`
+                    : formatCents(0, currency)}
                 </p>
               </div>
               <div className="pl-3">
