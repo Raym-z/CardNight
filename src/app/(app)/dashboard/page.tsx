@@ -8,10 +8,10 @@ import {
   ReceiptText,
   Trophy,
   Users,
-  Wallet,
 } from "lucide-react";
 
 import { Balance } from "@/components/balance";
+import { DashboardCurrencyMenu } from "@/components/dashboard/currency-menu";
 import { EmptyState } from "@/components/empty-state";
 import { JoinCodeForm } from "@/components/forms/join-code-form";
 import { PageHeader } from "@/components/page-header";
@@ -20,7 +20,7 @@ import { RoomCard } from "@/components/room-card";
 import { StatCard } from "@/components/stat-card";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
-import { CURRENCY_CODES, DEFAULT_CURRENCY, isCurrencyCode } from "@/lib/finance/currency";
+import { DEFAULT_CURRENCY, isCurrencyCode } from "@/lib/finance/currency";
 import { formatCents } from "@/lib/finance/money";
 import { formatDate, formatDateTime, pluralize } from "@/lib/format";
 import { getRoomsForUser } from "@/lib/data/rooms";
@@ -29,7 +29,6 @@ import {
   getProfileStatsForCurrency,
   getRecentResults,
 } from "@/lib/data/stats";
-import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Dashboard" };
 
@@ -140,30 +139,11 @@ export default async function DashboardPage({
         title={`Welcome back, ${firstName}`}
         description={`Your night so far — ${currency} lifetime results, rooms, and settlement plans.`}
         action={
-          <div className="flex flex-col items-stretch gap-2 sm:items-end">
-            <div className="flex rounded-xl border border-border bg-[#0e1014] p-1">
-              {CURRENCY_CODES.map((code) => (
-                <Link
-                  key={code}
-                  href={`/dashboard?currency=${code}`}
-                  aria-label={`Show lifetime stats in ${code}`}
-                  className={cn(
-                    "rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors",
-                    currency === code
-                      ? "bg-white/[0.08] text-foreground"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {code}
-                </Link>
-              ))}
-            </div>
-            <Button asChild size="lg">
-              <Link href="/rooms/new">
-                <Plus className="size-4" /> Create room
-              </Link>
-            </Button>
-          </div>
+          <Button asChild size="lg">
+            <Link href="/rooms/new">
+              <Plus className="size-4" /> Create room
+            </Link>
+          </Button>
         }
       />
 
@@ -183,9 +163,7 @@ export default async function DashboardPage({
                   Across {pluralize(stats.sessionsPlayed, "completed session")} in {currency}
                 </p>
               </div>
-              <span className="grid size-10 place-items-center rounded-xl border border-border bg-white/[0.03] text-muted-foreground">
-                <Wallet className="size-4" />
-              </span>
+              <DashboardCurrencyMenu currency={currency} />
             </div>
 
             <div className="mt-6 grid grid-cols-3 border-t border-border/70 pt-4">
