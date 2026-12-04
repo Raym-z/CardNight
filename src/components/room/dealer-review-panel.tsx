@@ -611,10 +611,14 @@ export function DealerReviewPanel({
             </div>
 
             {allowIncomplete && pendingEntries.length > 0 ? (
-              <p className="rounded-xl border border-danger/25 bg-danger/[0.05] px-3 py-2.5 text-[12px] leading-relaxed text-danger">
-                {pendingEntries.map((entry) => entry.displayName).join(", ")} will be marked
-                Not settled and will not receive a ledger transaction.
-              </p>
+              <div className="rounded-xl border border-danger/25 bg-danger/[0.05] px-3 py-2.5 text-[12px] leading-relaxed text-danger">
+                <p className="font-semibold">These users will be skipped this round</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                  {pendingEntries.map((entry) => (
+                    <li key={entry.id}>{entry.displayName}</li>
+                  ))}
+                </ul>
+              </div>
             ) : null}
 
             {error ? (
