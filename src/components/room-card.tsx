@@ -40,6 +40,9 @@ export function RoomCard({ summary, compact = false }: { summary: RoomSummary; c
             <span className="font-mono text-[10px] font-bold tracking-[0.16em] text-muted-foreground">
               {room.code}
             </span>
+            <span className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
+              {room.game_type === "in_between" ? "In-Between" : "Blackjack"}
+            </span>
           </div>
           <h3 className="mt-2 truncate text-[15px] font-bold tracking-tight transition-colors group-hover:text-primary">
             {room.name}

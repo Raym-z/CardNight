@@ -36,13 +36,16 @@ export async function createRoomAction(_prev: FormState, formData: FormData): Pr
     name: formData.get("name"),
     password: formData.get("password"),
     currencySymbol: formData.get("currencySymbol"),
+    gameType: formData.get("gameType") ?? "blackjack",
+    potRefill: formData.get("potRefill") ?? "",
     startingBalance: formData.get("startingBalance") ?? "0",
     maxPlayers: formData.get("maxPlayers"),
     visibility: formData.get("visibility") ?? "private",
   });
   if (!parsed.success) return { error: firstIssue(parsed.error) };
 
-  const { name, password, currencySymbol, startingBalance, maxPlayers, visibility } = parsed.data;
+  const { name, password, currencySymbol, gameType, potRefill, startingBalance, maxPlayers, visibility } =
+    parsed.data;
   if (password && password.length < 4) {
     return { error: "Room password must be at least 4 characters" };
   }
@@ -54,6 +57,15 @@ export async function createRoomAction(_prev: FormState, formData: FormData): Pr
   if (startingBalanceCents === null) {
     return { error: "Starting balance must be a positive amount" };
   }
+
+  let potRefillCents: number | null = null;
+  if (gameType === "in_between") {
+    potRefillCents = parseAmountToCents(potRefill);
+    if (potRefillCents === null) {
+      return { error: "Enter a pot refill amount greater than zero" };
+    }
+  }
+
   if (maxPlayers !== null && (!Number.isInteger(maxPlayers) || maxPlayers < 2 || maxPlayers > 20)) {
     return { error: "Player limit must be between 2 and 20" };
   }
@@ -62,15 +74,27 @@ export async function createRoomAction(_prev: FormState, formData: FormData): Pr
 
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const code = generateRoomCode();
-    const { data: room, error } = await supabase.rpc("create_room", {
-      p_name: name,
-      p_code: code,
-      p_currency_symbol: currencySymbol,
-      p_starting_balance_cents: startingBalanceCents,
-      p_max_players: maxPlayers as number,
-      p_visibility: visibility,
-      p_password_hash: passwordHash ?? undefined,
-    });
+    const request =
+      gameType === "in_between"
+        ? supabase.rpc("create_in_between_room", {
+            p_name: name,
+            p_code: code,
+            p_currency_symbol: currencySymbol,
+            p_pot_refill_cents: potRefillCents as number,
+            p_max_players: maxPlayers as number,
+            p_visibility: visibility,
+            p_password_hash: passwordHash ?? undefined,
+          })
+        : supabase.rpc("create_room", {
+            p_name: name,
+            p_code: code,
+            p_currency_symbol: currencySymbol,
+            p_starting_balance_cents: startingBalanceCents,
+            p_max_players: maxPlayers as number,
+            p_visibility: visibility,
+            p_password_hash: passwordHash ?? undefined,
+          });
+    const { data: room, error } = await request;
 
     if (!error && room) {
       revalidatePath("/rooms");
@@ -177,6 +201,8 @@ export async function updateRoomAction(_prev: FormState, formData: FormData): Pr
     name: formData.get("name"),
     password: formData.get("password"),
     currencySymbol: formData.get("currencySymbol"),
+    gameType: formData.get("gameType") ?? "blackjack",
+    potRefill: formData.get("potRefill") ?? "",
     startingBalance: formData.get("startingBalance") ?? "0",
     maxPlayers: formData.get("maxPlayers"),
     visibility: formData.get("visibility") ?? "private",
@@ -188,12 +214,34 @@ export async function updateRoomAction(_prev: FormState, formData: FormData): Pr
   const { data: room } = await admin.from("rooms").select("*").eq("id", roomId).maybeSingle();
   if (!room) return { error: "Room not found" };
   if (room.owner_id !== user.id) return { error: "Only the room owner can edit settings" };
+  if (parsed.data.gameType !== room.game_type) {
+    return { error: "The game type cannot be changed after the room is created" };
+  }
 
   const startingBalanceCents =
-    parsed.data.startingBalance.trim() === "" || parsed.data.startingBalance.trim() === "0"
+    room.game_type === "in_between"
       ? 0
-      : parseAmountToCents(parsed.data.startingBalance);
+      : parsed.data.startingBalance.trim() === "" || parsed.data.startingBalance.trim() === "0"
+        ? 0
+        : parseAmountToCents(parsed.data.startingBalance);
   if (startingBalanceCents === null) return { error: "Invalid starting balance" };
+
+  let potRefillCents: number | null = null;
+  if (room.game_type === "in_between") {
+    potRefillCents = parseAmountToCents(parsed.data.potRefill);
+    if (potRefillCents === null) return { error: "Enter a pot refill amount greater than zero" };
+    if (potRefillCents !== Number(room.pot_refill_cents)) {
+      const { data: activeSession } = await admin
+        .from("game_sessions")
+        .select("id")
+        .eq("room_id", roomId)
+        .eq("status", "active")
+        .maybeSingle();
+      if (activeSession) {
+        return { error: "Finish the active game before changing the pot refill amount" };
+      }
+    }
+  }
 
   const { count } = await admin
     .from("room_participants")
@@ -211,6 +259,7 @@ export async function updateRoomAction(_prev: FormState, formData: FormData): Pr
       name: parsed.data.name,
       currency_symbol: parsed.data.currencySymbol,
       starting_balance_cents: startingBalanceCents,
+      pot_refill_cents: potRefillCents,
       max_players: parsed.data.maxPlayers,
       visibility: parsed.data.visibility,
     })
@@ -262,6 +311,20 @@ export async function startSessionAction(
   const { data, error } = await supabase.rpc("start_session", {
     p_room_id: roomId,
     p_dealer_participant_id: dealerParticipantId,
+  });
+  if (error || !data) return { ok: false, error: errorMessage(error) };
+  revalidatePath(`/rooms/${roomId}`);
+  revalidatePath("/dashboard");
+  return { ok: true, sessionId: data };
+}
+
+export async function startInBetweenSessionAction(
+  roomId: string,
+): Promise<ActionResult<{ sessionId: string }>> {
+  await requireProfile(`/rooms/${roomId}`);
+  const { supabase } = await getAuthContext();
+  const { data, error } = await supabase.rpc("start_in_between_session", {
+    p_room_id: roomId,
   });
   if (error || !data) return { ok: false, error: errorMessage(error) };
   revalidatePath(`/rooms/${roomId}`);

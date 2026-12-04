@@ -263,3 +263,20 @@ Run:
 npm test
 npm run test:integration
 ```
+
+## 9. In-Between pot ledger
+
+In-Between uses the same integer-cent and zero-sum rules, with a virtual pot as the bank:
+
+```
+pot      = Σ(direction × amount_cents)   // +1 player→pot, −1 pot→player
+playerNet = Σ(−direction × amount_cents) // winnings − refills − losses
+```
+
+- Refills, losing bets, and manual deposits go **into** the pot.
+- Winning bets, equal shares, refunds, and manual withdrawals come **out**.
+- Entries are append-only; undo inserts an opposite `reversal` entry and marks the original.
+- The pot cannot go negative: a win/withdrawal is validated against the current pot.
+- At completion the pot must be `0`, so player nets sum to zero. The end-game snapshot is then run through the same exact/greedy settlement solver as Blackjack.
+- A bet-free current pot is refunded exactly to each contributor on end; a pot with bets must be shared or emptied first.
+- All of the above is implemented in `end_in_between_game`, which is separate from `complete_session`; Blackjack completion rejects In-Between sessions and vice versa.

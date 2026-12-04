@@ -1,6 +1,6 @@
 # CardNight
 
-A private, real-time scorekeeper for physical card nights. Players keep playing Blackjack with real cards; CardNight tracks who won, who lost, who is dealing, and the smallest possible set of payments needed to settle up.
+A private, real-time scorekeeper for physical card nights. Players keep playing Blackjack or In-Between with real cards; CardNight tracks who won, who lost, who is dealing, the pot, and the smallest possible set of payments needed to settle up.
 
 No card dealing, no hand evaluation, no slot-machine gimmicks — just an honest, live ledger.
 
@@ -174,6 +174,17 @@ docs/
 
 Only net results are recorded — the original stake is never a separate payment. Bet and result submissions use optimistic revision checks, and finalization is idempotent, so retries cannot double-count a round. A session cannot be finished while an unfinalized round still has bets or results; finalize the round (or explicitly override it) first.
 
+## In-Between pot tracker
+
+In-Between rooms are a second game type chosen when the room is created. The pot is **virtual**: every player has a live net balance (`winnings − refills − losses`), and the app generates the final player-to-player settlement when the host ends the game.
+
+1. Starting the game immediately opens the first pot and charges every player the room's **pot refill** amount.
+2. Players take turns clockwise. The host records **Win** or **Lose** for any player in the current pot; a win takes from the pot, a loss adds to it. Bets cannot exceed the pot, and an all-in win empties the pot and automatically collects the next one.
+3. Players can skip a bad hand without verification. They can also **sit out** the next pot; sitting out is sticky until they explicitly rejoin, and removes them from that pot's refill, turn rotation, winnings, and share. Rejoining takes effect at the next pot collection.
+4. The host can reorder players, set the current turn, adjust the pot (attributed to a player so balances stay zero-sum), share the pot equally, or end the game.
+5. Ending with a bet-free current pot refunds each contributor exactly. Ending with an active pot that has bets is blocked until the host shares it or the pot reaches zero.
+6. Completion writes every player's final balance and reuses the optimized settlement engine. Live balances, pot activity, history, and the leaderboard all update through the existing realtime/read model.
+
 ## Financial model in one minute
 
 - Every amount is an **integer number of cents**. No floating point math anywhere.
@@ -218,7 +229,7 @@ Example: A → B $20, B → C $20 becomes **A → C $20** (2 debts, 1 transfer).
 
 ## Known scope / deliberate choices
 
-- Blackjack is the only game type, by design. No gameplay is simulated.
+- Rooms are Blackjack or In-Between, fixed at creation. No card/deck gameplay is simulated; In-Between is a pot, turn, and balance tracker.
 - Public-room discovery is implemented as a visibility flag; private rooms are link-only.
 - Leaderboards are filtered per room currency, so IDR, USD, SGD, and EUR totals are never mixed. IDR amounts use Indonesian thousands separators, e.g. `IDR 15.000`.
 - The settlement snapshot is generated at session completion. New transactions are blocked afterwards; corrections require a future explicit audit workflow.

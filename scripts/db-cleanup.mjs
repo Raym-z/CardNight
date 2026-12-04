@@ -41,6 +41,37 @@ export async function deleteRoomGraph(admin, roomIds) {
       .in("session_id", sessionIds);
     if (roundError) throw new Error(`delete rounds: ${roundError.message}`);
 
+    const { error: turnError } = await admin
+      .from("in_between_turns")
+      .delete()
+      .in("session_id", sessionIds);
+    if (turnError) throw new Error(`delete in-between turns: ${turnError.message}`);
+
+    const { error: entryError } = await admin
+      .from("in_between_pot_entries")
+      .delete()
+      .in("session_id", sessionIds);
+    if (entryError) throw new Error(`delete in-between entries: ${entryError.message}`);
+
+    const { error: potError } = await admin
+      .from("in_between_pots")
+      .delete()
+      .in("session_id", sessionIds);
+    if (potError) throw new Error(`delete in-between pots: ${potError.message}`);
+
+    const { error: inBetweenSeatError } = await admin
+      .from("in_between_seats")
+      .delete()
+      .in("session_id", sessionIds);
+    if (inBetweenSeatError) throw new Error(`delete in-between seats: ${inBetweenSeatError.message}`);
+
+    const { error: inBetweenSessionError } = await admin
+      .from("in_between_sessions")
+      .delete()
+      .in("session_id", sessionIds);
+    if (inBetweenSessionError)
+      throw new Error(`delete in-between sessions: ${inBetweenSessionError.message}`);
+
     const { error: seatError } = await admin
       .from("session_participants")
       .delete()

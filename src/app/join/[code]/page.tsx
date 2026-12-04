@@ -8,6 +8,7 @@ import { PlayerAvatar } from "@/components/player-avatar";
 import { Badge } from "@/components/ui/badge";
 import { getAuthContext } from "@/lib/auth";
 import { getJoinRoomPreview } from "@/lib/data/rooms";
+import { formatCents } from "@/lib/finance/money";
 import { pluralize } from "@/lib/format";
 
 export default async function JoinRoomPage({ params }: { params: Promise<{ code: string }> }) {
@@ -39,7 +40,8 @@ export default async function JoinRoomPage({ params }: { params: Promise<{ code:
             <div className="relative">
               <div className="flex items-start justify-between gap-3">
                 <Badge variant="secondary" className="gap-1.5">
-                  <span className="size-1.5 rounded-full bg-primary" /> Blackjack
+                  <span className="size-1.5 rounded-full bg-primary" />
+                  {preview.room.game_type === "in_between" ? "In-Between" : "Blackjack"}
                 </Badge>
                 <span className="font-mono text-[11px] font-bold tracking-[0.2em] text-muted-foreground">
                   {preview.room.code}
@@ -54,6 +56,12 @@ export default async function JoinRoomPage({ params }: { params: Promise<{ code:
                   <Users className="size-3.5" /> {pluralize(preview.participantCount, "player")}
                 </span>
                 {preview.room.max_players ? <span>Max {preview.room.max_players}</span> : null}
+                {preview.room.game_type === "in_between" && preview.room.pot_refill_cents ? (
+                  <span>
+                    {formatCents(Number(preview.room.pot_refill_cents), preview.room.currency_symbol)} pot
+                    refill
+                  </span>
+                ) : null}
                 {preview.hasPassword ? (
                   <span className="inline-flex items-center gap-1.5 text-gold">
                     <LockKeyhole className="size-3.5" /> Password

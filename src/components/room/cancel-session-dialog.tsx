@@ -57,7 +57,7 @@ export function CancelSessionDialog({
           <DialogTitle>Cancel this session?</DialogTitle>
           <DialogDescription>
             The session is excluded from lifetime stats and history. No settlement is generated.
-            Round history is preserved for the room record.
+            Game history is preserved for the room record.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

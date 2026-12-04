@@ -14,7 +14,9 @@ import { createClient } from "@supabase/supabase-js";
 
 import { deleteRoomGraph, deleteTestUsers } from "./db-cleanup.mjs";
 
-if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+if (!process.env.NEXT_PUBLIC_SUPABASE_URL && existsSync(".env.local")) {
+  process.loadEnvFile(".env.local");
+}
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -100,22 +102,62 @@ async function createUser(label) {
   return { id: data.user.id, client, profile };
 }
 
-async function createRoom(client, name, currency = "USD") {
+async function createRoom(client, name, currency = "USD", options = {}) {
   const code = `IT${Math.floor(Math.random() * 900000 + 100000)}`;
-  const room = expectOk(
-    await client.rpc("create_room", {
-      p_name: name,
-      p_code: code,
-      p_currency_symbol: currency,
-      p_starting_balance_cents: 0,
-      p_max_players: null,
-      p_visibility: "private",
-      p_password_hash: null,
-    }),
-    `create room ${name}`,
-  );
+  const request =
+    options.gameType === "in_between"
+      ? client.rpc("create_in_between_room", {
+          p_name: name,
+          p_code: code,
+          p_currency_symbol: currency,
+          p_pot_refill_cents: options.refillCents,
+          p_max_players: null,
+          p_visibility: "private",
+          p_password_hash: null,
+        })
+      : client.rpc("create_room", {
+          p_name: name,
+          p_code: code,
+          p_currency_symbol: currency,
+          p_starting_balance_cents: 0,
+          p_max_players: null,
+          p_visibility: "private",
+          p_password_hash: null,
+        });
+  const room = expectOk(await request, `create room ${name}`);
   createdRoomIds.push(room.id);
   return room;
+}
+
+function greedySettlement(rows) {
+  const debtors = rows
+    .filter((row) => Number(row.net_cents) < 0)
+    .map((row) => ({ id: row.session_participant_id, remaining: -Number(row.net_cents) }))
+    .sort((a, b) => b.remaining - a.remaining);
+  const creditors = rows
+    .filter((row) => Number(row.net_cents) > 0)
+    .map((row) => ({ id: row.session_participant_id, remaining: Number(row.net_cents) }))
+    .sort((a, b) => b.remaining - a.remaining);
+  const transfers = [];
+  let debtorIndex = 0;
+  let creditorIndex = 0;
+  while (debtorIndex < debtors.length && creditorIndex < creditors.length) {
+    const debtor = debtors[debtorIndex];
+    const creditor = creditors[creditorIndex];
+    const amount = Math.min(debtor.remaining, creditor.remaining);
+    if (amount > 0) {
+      transfers.push({
+        fromParticipantId: debtor.id,
+        toParticipantId: creditor.id,
+        amountCents: amount,
+      });
+    }
+    debtor.remaining -= amount;
+    creditor.remaining -= amount;
+    if (debtor.remaining === 0) debtorIndex += 1;
+    if (creditor.remaining === 0) creditorIndex += 1;
+  }
+  return transfers;
 }
 
 async function participantFor(roomId, userId) {
@@ -1461,6 +1503,355 @@ async function main() {
     .eq("currency_symbol", "USD")
     .maybeSingle();
   check(ownerLeaderboardRow?.is_guest === false, "registered players remain non-guest");
+
+  // -------------------------------------------------------------------------
+  // In-Between
+  // -------------------------------------------------------------------------
+  console.log("\n  In-Between pot + turn flow");
+
+  const ibOwner = await createUser("inbetween-owner");
+  const ibSecond = await createUser("inbetween-second");
+  const ibThird = await createUser("inbetween-third");
+
+  const missingRefill = await ibOwner.client.rpc("create_in_between_room", {
+    p_name: "In-Between Missing Refill",
+    p_code: `IT${Math.floor(Math.random() * 900000 + 100000)}`,
+    p_currency_symbol: "USD",
+    p_pot_refill_cents: null,
+    p_max_players: null,
+    p_visibility: "private",
+    p_password_hash: null,
+  });
+  expectError(missingRefill, "In-Between room without a refill");
+
+  const ibRoom = await createRoom(ibOwner.client, "Integration In-Between", "USD", {
+    gameType: "in_between",
+    refillCents: 1000,
+  });
+  check(ibRoom.game_type === "in_between", "In-Between room stores its game type");
+  check(Number(ibRoom.pot_refill_cents) === 1000, "In-Between room stores its refill");
+
+  expectOk(
+    await admin.rpc("join_room_as_user", {
+      p_room_id: ibRoom.id,
+      p_user_id: ibSecond.id,
+      p_is_guest: false,
+      p_guest_name: null,
+      p_guest_avatar: null,
+    }),
+    "second In-Between player joins",
+  );
+  expectOk(
+    await admin.rpc("join_room_as_user", {
+      p_room_id: ibRoom.id,
+      p_user_id: ibThird.id,
+      p_is_guest: false,
+      p_guest_name: null,
+      p_guest_avatar: null,
+    }),
+    "third In-Between player joins",
+  );
+
+  const ibOwnerP = await participantFor(ibRoom.id, ibOwner.id);
+  const ibSecondP = await participantFor(ibRoom.id, ibSecond.id);
+  const ibThirdP = await participantFor(ibRoom.id, ibThird.id);
+
+  expectError(
+    await ibOwner.client.rpc("start_session", {
+      p_room_id: ibRoom.id,
+      p_dealer_participant_id: ibOwnerP.id,
+    }),
+    "Blackjack dealer session on an In-Between room",
+  );
+
+  const ibSessionId = expectOk(
+    await ibOwner.client.rpc("start_in_between_session", { p_room_id: ibRoom.id }),
+    "owner starts In-Between game",
+  );
+
+  const { data: ibSeatRows } = await admin
+    .from("v_in_between_player_balances")
+    .select("*")
+    .eq("session_id", ibSessionId)
+    .order("turn_order");
+  const ibOwnerSeat = ibSeatRows.find((seat) => seat.room_participant_id === ibOwnerP.id);
+  const ibSecondSeat = ibSeatRows.find((seat) => seat.room_participant_id === ibSecondP.id);
+  const ibThirdSeat = ibSeatRows.find((seat) => seat.room_participant_id === ibThirdP.id);
+  check(Boolean(ibOwnerSeat && ibSecondSeat && ibThirdSeat), "In-Between seats created");
+  check(
+    ibSeatRows.every((seat) => seat.is_in_current_pot && seat.wants_next_pot),
+    "every player joins the first pot",
+  );
+
+  const { data: ibPots } = await admin
+    .from("v_in_between_pot_totals")
+    .select("*")
+    .eq("session_id", ibSessionId)
+    .order("pot_number");
+  check(ibPots.length === 1, "first pot created");
+  check(Number(ibPots[0].pot_cents) === 3000, "first pot equals refill × players");
+
+  const { data: ibConfig } = await admin
+    .from("in_between_sessions")
+    .select("*")
+    .eq("session_id", ibSessionId)
+    .single();
+  check(
+    ibConfig.current_turn_participant_id === ibSeatRows[0].session_participant_id,
+    "first player starts the turn order",
+  );
+
+  expectOk(
+    await ibSecond.client.rpc("set_in_between_participation", {
+      p_session_id: ibSessionId,
+      p_session_participant_id: ibSecondSeat.session_participant_id,
+      p_sit_out: true,
+    }),
+    "player sits out the next pot",
+  );
+  const { data: secondAfterSitOut } = await admin
+    .from("v_in_between_player_balances")
+    .select("*")
+    .eq("session_participant_id", ibSecondSeat.session_participant_id)
+    .single();
+  check(secondAfterSitOut.wants_next_pot === false, "sit-out preference is sticky");
+  check(secondAfterSitOut.is_in_current_pot === true, "sitting out keeps current pot entry");
+
+  expectError(
+    await ibOwner.client.rpc("cancel_session", { p_session_id: ibSessionId }),
+    "cancel an In-Between game with money in the pot",
+  );
+
+  expectError(
+    await ibSecond.client.rpc("record_in_between_bet", {
+      p_session_id: ibSessionId,
+      p_session_participant_id: ibOwnerSeat.session_participant_id,
+      p_amount_cents: 100,
+      p_outcome: "win",
+      p_idempotency_key: randomUUID(),
+    }),
+    "non-host recording a bet",
+  );
+
+  expectOk(
+    await ibOwner.client.rpc("record_in_between_bet", {
+      p_session_id: ibSessionId,
+      p_session_participant_id: ibOwnerSeat.session_participant_id,
+      p_amount_cents: 3000,
+      p_outcome: "win",
+      p_idempotency_key: randomUUID(),
+    }),
+    "owner records an all-in win",
+  );
+
+  const { data: potsAfterAllIn } = await admin
+    .from("v_in_between_pot_totals")
+    .select("*")
+    .eq("session_id", ibSessionId)
+    .order("pot_number");
+  check(potsAfterAllIn.length === 2, "all-in win automatically opens a new pot");
+  const ibSecondPot = potsAfterAllIn.find((pot) => pot.pot_number === 2);
+  check(Number(ibSecondPot.pot_cents) === 2000, "new pot skips the sitting-out player");
+
+  const { data: seatsAfterAllIn } = await admin
+    .from("v_in_between_player_balances")
+    .select("*")
+    .eq("session_id", ibSessionId)
+    .order("turn_order");
+  const secondSeatAfterAllIn = seatsAfterAllIn.find(
+    (seat) => seat.session_participant_id === ibSecondSeat.session_participant_id,
+  );
+  check(secondSeatAfterAllIn.is_in_current_pot === false, "sitting-out player leaves rotation");
+
+  expectError(
+    await ibOwner.client.rpc("record_in_between_bet", {
+      p_session_id: ibSessionId,
+      p_session_participant_id: ibSecondSeat.session_participant_id,
+      p_amount_cents: 100,
+      p_outcome: "win",
+      p_idempotency_key: randomUUID(),
+    }),
+    "bet for a player outside the current pot",
+  );
+
+  expectOk(
+    await ibSecond.client.rpc("set_in_between_participation", {
+      p_session_id: ibSessionId,
+      p_session_participant_id: ibSecondSeat.session_participant_id,
+      p_sit_out: false,
+    }),
+    "player rejoins for the next pot",
+  );
+  const { data: secondAfterRejoin } = await admin
+    .from("v_in_between_player_balances")
+    .select("*")
+    .eq("session_participant_id", ibSecondSeat.session_participant_id)
+    .single();
+  check(secondAfterRejoin.wants_next_pot === true, "rejoin preference recorded");
+  check(
+    secondAfterRejoin.is_in_current_pot === false,
+    "rejoin waits for the next pot collection",
+  );
+
+  expectError(
+    await ibOwner.client.rpc("collect_in_between_pot", {
+      p_session_id: ibSessionId,
+      p_idempotency_key: randomUUID(),
+    }),
+    "collecting while the current pot has money",
+  );
+
+  expectOk(
+    await ibOwner.client.rpc("share_in_between_pot", {
+      p_session_id: ibSessionId,
+      p_idempotency_key: randomUUID(),
+    }),
+    "share the current pot equally",
+  );
+
+  expectOk(
+    await ibOwner.client.rpc("collect_in_between_pot", {
+      p_session_id: ibSessionId,
+      p_idempotency_key: randomUUID(),
+    }),
+    "collect a fresh pot after sharing",
+  );
+
+  const { data: potsAfterRejoin } = await admin
+    .from("v_in_between_pot_totals")
+    .select("*")
+    .eq("session_id", ibSessionId)
+    .order("pot_number");
+  const thirdPot = potsAfterRejoin.find((pot) => pot.pot_number === 3);
+  check(Number(thirdPot.pot_cents) === 3000, "rejoined player pays into the new pot");
+
+  const { data: seatsAfterRejoin } = await admin
+    .from("v_in_between_player_balances")
+    .select("*")
+    .eq("session_id", ibSessionId)
+    .order("turn_order");
+  check(
+    seatsAfterRejoin.every((seat) => seat.is_in_current_pot),
+    "rejoined player returns to the rotation",
+  );
+
+  expectOk(
+    await ibOwner.client.rpc("record_in_between_bet", {
+      p_session_id: ibSessionId,
+      p_session_participant_id: ibSecondSeat.session_participant_id,
+      p_amount_cents: 500,
+      p_outcome: "lose",
+      p_idempotency_key: randomUUID(),
+    }),
+    "record a losing bet",
+  );
+  expectOk(
+    await ibOwner.client.rpc("record_in_between_bet", {
+      p_session_id: ibSessionId,
+      p_session_participant_id: ibThirdSeat.session_participant_id,
+      p_amount_cents: 1000,
+      p_outcome: "win",
+      p_idempotency_key: randomUUID(),
+    }),
+    "record a winning bet",
+  );
+
+  expectError(
+    await ibOwner.client.rpc("record_in_between_bet", {
+      p_session_id: ibSessionId,
+      p_session_participant_id: ibThirdSeat.session_participant_id,
+      p_amount_cents: 999999,
+      p_outcome: "win",
+      p_idempotency_key: randomUUID(),
+    }),
+    "bet above the pot",
+  );
+
+  expectError(
+    await ibOwner.client.rpc("end_in_between_game", {
+      p_session_id: ibSessionId,
+      p_optimized_transfers: [],
+      p_individual_debts: [],
+      p_idempotency_key: randomUUID(),
+    }),
+    "end game with an active pot that has bets",
+  );
+
+  expectOk(
+    await ibOwner.client.rpc("share_in_between_pot", {
+      p_session_id: ibSessionId,
+      p_idempotency_key: randomUUID(),
+    }),
+    "share the pot before ending",
+  );
+
+  const { data: finalSeatRows } = await admin
+    .from("v_in_between_player_balances")
+    .select("*")
+    .eq("session_id", ibSessionId);
+  const ibTransfers = greedySettlement(finalSeatRows);
+  const ibNet = finalSeatRows.reduce((sum, seat) => sum + Number(seat.net_cents), 0);
+  check(ibNet === 0, "In-Between player balances sum to zero once the pot is empty");
+
+  const ibSettlementId = expectOk(
+    await ibOwner.client.rpc("end_in_between_game", {
+      p_session_id: ibSessionId,
+      p_optimized_transfers: ibTransfers,
+      p_individual_debts: ibTransfers,
+      p_idempotency_key: randomUUID(),
+    }),
+    "end and settle the In-Between game",
+  );
+
+  const { data: ibSessionAfter } = await admin
+    .from("game_sessions")
+    .select("*")
+    .eq("id", ibSessionId)
+    .single();
+  check(ibSessionAfter.status === "completed", "In-Between session completes");
+  const { data: ibSettlement } = await admin
+    .from("settlements")
+    .select("*")
+    .eq("id", ibSettlementId)
+    .single();
+  check(Boolean(ibSettlement), "In-Between settlement stored");
+
+  const { data: ibFinalSeats } = await admin
+    .from("session_participants")
+    .select("final_balance_cents")
+    .eq("session_id", ibSessionId);
+  const ibFinalSum = ibFinalSeats.reduce(
+    (sum, seat) => sum + Number(seat.final_balance_cents ?? 0),
+    0,
+  );
+  check(ibFinalSum === 0, "In-Between final balances sum to zero");
+
+  const { data: ibOwnerFinal } = await admin
+    .from("session_participants")
+    .select("final_balance_cents")
+    .eq("session_id", ibSessionId)
+    .eq("participant_id", ibOwnerP.id)
+    .single();
+  const { data: ibLeaderboardRow } = await admin
+    .from("v_leaderboard_stats")
+    .select("*")
+    .eq("user_id", ibOwner.id)
+    .eq("currency_symbol", "USD")
+    .maybeSingle();
+  check(ibLeaderboardRow?.sessions_played === 1, "In-Between session enters the leaderboard");
+  check(
+    Number(ibLeaderboardRow?.net_cents) === Number(ibOwnerFinal?.final_balance_cents),
+    "In-Between leaderboard net matches the final balance",
+  );
+
+  expectError(
+    await ibOwner.client.rpc("complete_blackjack_session", {
+      p_session_id: ibSessionId,
+      p_optimized_transfers: [],
+      p_individual_debts: [],
+    }),
+    "direct Blackjack completion of an In-Between session",
+  );
 
   console.log(`\n${failures === 0 ? "All integration checks passed." : `${failures} check(s) failed.`}\n`);
   if (failures > 0) process.exitCode = 1;

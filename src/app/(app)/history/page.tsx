@@ -159,6 +159,7 @@ export default async function HistoryPage({
             >
               <option value="">All games</option>
               <option value="blackjack">Blackjack</option>
+              <option value="in_between">In-Between</option>
             </select>
           </label>
           <div className="flex gap-2">
@@ -204,7 +205,7 @@ export default async function HistoryPage({
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <Badge variant="secondary" className="h-5 px-2 text-[9px] capitalize">
-                      {session.game_type}
+                      {session.game_type === "in_between" ? "In-Between" : "Blackjack"}
                     </Badge>
                     <span className="text-[10px] text-muted-foreground">
                       Session #{session.session_number}

@@ -16,6 +16,7 @@ import { CancelSessionDialog } from "@/components/room/cancel-session-dialog";
 import { DealerPanel } from "@/components/room/dealer-panel";
 import { DealerReviewPanel } from "@/components/room/dealer-review-panel";
 import { FinishSessionDialog } from "@/components/room/finish-session-dialog";
+import { InBetweenSessionView } from "@/components/room/in-between-session";
 import { PlayerRoundPanel } from "@/components/room/player-round-panel";
 import {
   ConnectionStatus,
@@ -26,6 +27,7 @@ import { SettlementView } from "@/components/room/settlement-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
+import { getInBetweenDetails } from "@/lib/data/in-between";
 import { getSessionDetails } from "@/lib/data/rooms";
 import { formatDateTime, formatDuration, formatLongDate, pluralize } from "@/lib/format";
 
@@ -39,6 +41,12 @@ export default async function SessionPage({
   const details = await getSessionDetails(sessionId, user.id);
 
   if (!details || details.session.room_id !== id || !details.viewer) notFound();
+
+  if (details.session.game_type === "in_between") {
+    const inBetween = await getInBetweenDetails(sessionId, user.id);
+    if (!inBetween) notFound();
+    return <InBetweenSessionView details={details} inBetween={inBetween} />;
+  }
 
   const {
     session,

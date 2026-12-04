@@ -21,12 +21,14 @@ import {
 } from "@/components/room/room-connection";
 import { ParticipantGrid } from "@/components/room/participant-grid";
 import { RoomSettingsDialog } from "@/components/room/room-settings-dialog";
+import { StartInBetweenDialog } from "@/components/room/start-in-between-dialog";
 import { StartSessionDialog } from "@/components/room/start-session-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { getRoomOverview } from "@/lib/data/rooms";
+import { formatCents } from "@/lib/finance/money";
 import { formatDate, formatDateTime, pluralize } from "@/lib/format";
 
 export default async function RoomPage({ params }: { params: Promise<{ id: string }> }) {
@@ -37,6 +39,8 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
 
   const { room, participants, viewer, activeSession, latestSession, hasPassword, isOwner } = overview;
   const inviteUrl = `${env.siteUrl}/join/${room.code}`;
+  const gameLabel = room.game_type === "in_between" ? "In-Between" : "Blackjack";
+  const potRefillCents = Number(room.pot_refill_cents ?? 0);
 
   if (!viewer) {
     if (room.visibility !== "public" || room.status !== "open") notFound();
@@ -89,7 +93,7 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">Blackjack</Badge>
+              <Badge variant="secondary">{gameLabel}</Badge>
               {room.status === "closed" ? (
                 <Badge variant="danger">Closed</Badge>
               ) : activeSession ? (
@@ -116,9 +120,11 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Coins className="size-3.5" /> {room.currency_symbol}
-                {room.starting_balance_cents > 0
-                  ? ` · ${(room.starting_balance_cents / 100).toLocaleString("en-US")} starting stack`
-                  : " · zero starting stack"}
+                {room.game_type === "in_between"
+                  ? ` · ${formatCents(potRefillCents, room.currency_symbol)} pot refill`
+                  : room.starting_balance_cents > 0
+                    ? ` · ${(room.starting_balance_cents / 100).toLocaleString("en-US")} starting stack`
+                    : " · zero starting stack"}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <CalendarDays className="size-3.5" /> Created {formatDate(room.created_at)}
@@ -133,13 +139,26 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
                 roomId={room.id}
                 name={room.name}
                 currencySymbol={room.currency_symbol}
+                gameType={room.game_type}
+                potRefillCents={room.pot_refill_cents === null ? null : Number(room.pot_refill_cents)}
                 startingBalanceCents={Number(room.starting_balance_cents)}
                 maxPlayers={room.max_players}
                 visibility={room.visibility}
                 hasPassword={hasPassword}
               />
             ) : null}
-            {canStart ? <StartSessionDialog roomId={room.id} players={playerData} /> : null}
+            {canStart ? (
+              room.game_type === "in_between" ? (
+                <StartInBetweenDialog
+                  roomId={room.id}
+                  players={playerData}
+                  refillCents={potRefillCents}
+                  currencySymbol={room.currency_symbol}
+                />
+              ) : (
+                <StartSessionDialog roomId={room.id} players={playerData} />
+              )
+            ) : null}
           </div>
         </div>
       </div>
@@ -215,8 +234,8 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
               </div>
               <p className="text-sm font-semibold">Ready when you are</p>
               <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">
-                Invite at least one more player, then start a session. The first dealer is chosen
-                when the session begins.
+                Invite at least one more player, then start a game
+                {room.game_type === "blackjack" ? ". The first dealer is chosen when the session begins." : "."}
               </p>
               {!isOwner ? (
                 <p className="mt-3 text-[11px] font-semibold text-gold">
@@ -252,20 +271,29 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
             <dl className="mt-3 space-y-2.5 text-xs">
               <div className="flex justify-between gap-3">
                 <dt className="text-muted-foreground">Game</dt>
-                <dd className="font-semibold">Blackjack</dd>
+                <dd className="font-semibold">{gameLabel}</dd>
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="text-muted-foreground">Currency</dt>
                 <dd className="font-semibold">{room.currency_symbol}</dd>
               </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">Starting stack</dt>
-                <dd className="font-semibold">
-                  {room.starting_balance_cents > 0
-                    ? `${room.currency_symbol}${(room.starting_balance_cents / 100).toLocaleString("en-US")}`
-                    : "None"}
-                </dd>
-              </div>
+              {room.game_type === "in_between" ? (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Pot refill</dt>
+                  <dd className="font-semibold">
+                    {formatCents(potRefillCents, room.currency_symbol)} / player
+                  </dd>
+                </div>
+              ) : (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Starting stack</dt>
+                  <dd className="font-semibold">
+                    {room.starting_balance_cents > 0
+                      ? `${room.currency_symbol}${(room.starting_balance_cents / 100).toLocaleString("en-US")}`
+                      : "None"}
+                  </dd>
+                </div>
+              )}
               <div className="flex justify-between gap-3">
                 <dt className="text-muted-foreground">Visibility</dt>
                 <dd className="font-semibold capitalize">{room.visibility}</dd>

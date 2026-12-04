@@ -30,6 +30,8 @@ export function RoomSettingsDialog({
   roomId,
   name,
   currencySymbol,
+  gameType,
+  potRefillCents,
   startingBalanceCents,
   maxPlayers,
   visibility,
@@ -38,6 +40,8 @@ export function RoomSettingsDialog({
   roomId: string;
   name: string;
   currencySymbol: string;
+  gameType: "blackjack" | "in_between";
+  potRefillCents: number | null;
   startingBalanceCents: number;
   maxPlayers: number | null;
   visibility: "private" | "public";
@@ -71,6 +75,7 @@ export function RoomSettingsDialog({
 
         <form action={formAction} className="space-y-4">
           <input type="hidden" name="roomId" value={roomId} />
+          <input type="hidden" name="gameType" value={gameType} />
 
           {state.error ? (
             <div className="flex items-start gap-2 rounded-xl border border-danger/25 bg-danger/8 px-3 py-2.5 text-[13px] text-danger">
@@ -104,15 +109,28 @@ export function RoomSettingsDialog({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="room-starting">Starting stack</Label>
-              <Input
-                id="room-starting"
-                name="startingBalance"
-                inputMode="decimal"
-                defaultValue={(startingBalanceCents / 100).toString()}
-              />
-            </div>
+            {gameType === "in_between" ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="room-refill">Pot refill per player</Label>
+                <Input
+                  id="room-refill"
+                  name="potRefill"
+                  inputMode="decimal"
+                  defaultValue={((potRefillCents ?? 0) / 100).toString()}
+                  required
+                />
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <Label htmlFor="room-starting">Starting stack</Label>
+                <Input
+                  id="room-starting"
+                  name="startingBalance"
+                  inputMode="decimal"
+                  defaultValue={(startingBalanceCents / 100).toString()}
+                />
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">

@@ -209,3 +209,19 @@ ranking key.
 - **Anonymous Auth** is the pragmatic way to get RLS + Realtime for guests without email/password. The guest is still a temporary room-scoped identity, never a profile.
 - **Multi-currency** amounts are per-room. Lifetime statistics aggregate raw cents; a production multi-currency deployment should add a normalized base-currency column.
 - **Claiming guest history** is intentionally not implemented automatically; the schema columns are ready for an explicit admin/user flow.
+
+## 11. In-Between extension
+
+In-Between rooms share the same room/session/participant/settlement shell but use a different financial ledger:
+
+| Table | Purpose |
+| --- | --- |
+| `in_between_sessions` | Per-session refill snapshot, current turn, auto-refill switch |
+| `in_between_seats` | Turn order, sticky `wants_next_pot`, current-pot eligibility |
+| `in_between_pots` | Pot generations; one active pot per session |
+| `in_between_pot_entries` | Append-only pot/player ledger (`direction = +1` player→pot, `−1` pot→player) |
+| `in_between_turns` | Turn actions (`win`, `lose`, `skip`) and undo audit |
+
+The pot is a virtual bank and is never a participant. Pot balance is derived as `sum(direction × amount)`, and player net is the inverse. A session can only complete once every pot is zero, so player balances sum to zero and the existing optimized settlement engine applies unchanged.
+
+The host controls refills, bets, adjustments, sharing, and ending; players can self-serve turn skips and sticky sit-out/rejoin. All writes are RPC-only, append-only, idempotent, and guarded by game-type checks. Existing Blackjack RPCs reject In-Between sessions, and In-Between RPCs reject Blackjack sessions.

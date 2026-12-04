@@ -246,6 +246,11 @@ export function RoomConnectionProvider({
             { table: "settlement_transfers" },
             { table: "round_player_entries", filter: `session_id=eq.${sessionId}` },
             { table: "round_entry_corrections", filter: `session_id=eq.${sessionId}` },
+            { table: "in_between_sessions", filter: `session_id=eq.${sessionId}` },
+            { table: "in_between_seats", filter: `session_id=eq.${sessionId}` },
+            { table: "in_between_pots", filter: `session_id=eq.${sessionId}` },
+            { table: "in_between_pot_entries", filter: `session_id=eq.${sessionId}` },
+            { table: "in_between_turns", filter: `session_id=eq.${sessionId}` },
           );
         }
 

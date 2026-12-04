@@ -267,6 +267,244 @@ isOneToOne: false
       referencedColumns: ["session_participant_id"]
     }
                   ]
+                },"in_between_pot_entries": {
+                  Row: {
+                    "amount_cents": number,"created_at": string,"created_by": string | null,"direction": number,"id": string,"idempotency_key": string,"is_all_in": boolean,"kind": Database["public"]['Enums']["in_between_entry_kind"],"note": string | null,"pot_id": string,"reversal_of": string | null,"reversed_at": string | null,"reversed_by": string | null,"session_id": string,"session_participant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents": number,"created_at"?: string,"created_by"?: string | null,"direction": number,"id"?: string,"idempotency_key"?: string,"is_all_in"?: boolean,"kind": Database["public"]['Enums']["in_between_entry_kind"],"note"?: string | null,"pot_id": string,"reversal_of"?: string | null,"reversed_at"?: string | null,"reversed_by"?: string | null,"session_id": string,"session_participant_id": string
+                  }
+                  Update: {
+                    "amount_cents"?: number,"created_at"?: string,"created_by"?: string | null,"direction"?: number,"id"?: string,"idempotency_key"?: string,"is_all_in"?: boolean,"kind"?: Database["public"]['Enums']["in_between_entry_kind"],"note"?: string | null,"pot_id"?: string,"reversal_of"?: string | null,"reversed_at"?: string | null,"reversed_by"?: string | null,"session_id"?: string,"session_participant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "in_between_pot_entries_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "room_participants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_pot_entries_pot_id_fkey"
+      columns: ["pot_id"]
+isOneToOne: false
+      referencedRelation: "in_between_pots"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_pot_entries_pot_id_fkey"
+      columns: ["pot_id"]
+isOneToOne: false
+      referencedRelation: "v_in_between_pot_totals"
+      referencedColumns: ["pot_id"]
+    },{
+      foreignKeyName: "in_between_pot_entries_reversal_of_fkey"
+      columns: ["reversal_of"]
+isOneToOne: true
+      referencedRelation: "in_between_pot_entries"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_pot_entries_reversed_by_fkey"
+      columns: ["reversed_by"]
+isOneToOne: false
+      referencedRelation: "in_between_pot_entries"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_pot_entries_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "game_sessions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_pot_entries_session_participant_id_fkey"
+      columns: ["session_participant_id"]
+isOneToOne: false
+      referencedRelation: "session_participants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_pot_entries_session_participant_id_fkey"
+      columns: ["session_participant_id"]
+isOneToOne: false
+      referencedRelation: "v_session_balances"
+      referencedColumns: ["session_participant_id"]
+    },{
+      foreignKeyName: "in_between_pot_entries_session_participant_id_fkey"
+      columns: ["session_participant_id"]
+isOneToOne: false
+      referencedRelation: "v_session_standings"
+      referencedColumns: ["session_participant_id"]
+    }
+                  ]
+                },"in_between_pots": {
+                  Row: {
+                    "close_idempotency_key": string | null,"closed_at": string | null,"closed_by": string | null,"id": string,"idempotency_key": string,"opened_at": string,"opened_by": string | null,"opened_reason": string,"pot_number": number,"session_id": string,"status": Database["public"]['Enums']["in_between_pot_status"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "close_idempotency_key"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"id"?: string,"idempotency_key"?: string,"opened_at"?: string,"opened_by"?: string | null,"opened_reason"?: string,"pot_number": number,"session_id": string,"status"?: Database["public"]['Enums']["in_between_pot_status"]
+                  }
+                  Update: {
+                    "close_idempotency_key"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"id"?: string,"idempotency_key"?: string,"opened_at"?: string,"opened_by"?: string | null,"opened_reason"?: string,"pot_number"?: number,"session_id"?: string,"status"?: Database["public"]['Enums']["in_between_pot_status"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "in_between_pots_closed_by_fkey"
+      columns: ["closed_by"]
+isOneToOne: false
+      referencedRelation: "room_participants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_pots_opened_by_fkey"
+      columns: ["opened_by"]
+isOneToOne: false
+      referencedRelation: "room_participants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_pots_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "game_sessions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"in_between_seats": {
+                  Row: {
+                    "created_at": string,"is_in_current_pot": boolean,"session_id": string,"session_participant_id": string,"turn_order": number,"wants_next_pot": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"is_in_current_pot"?: boolean,"session_id": string,"session_participant_id": string,"turn_order": number,"wants_next_pot"?: boolean
+                  }
+                  Update: {
+                    "created_at"?: string,"is_in_current_pot"?: boolean,"session_id"?: string,"session_participant_id"?: string,"turn_order"?: number,"wants_next_pot"?: boolean
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "in_between_seats_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "game_sessions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_seats_session_participant_id_fkey"
+      columns: ["session_participant_id"]
+isOneToOne: true
+      referencedRelation: "session_participants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_seats_session_participant_id_fkey"
+      columns: ["session_participant_id"]
+isOneToOne: true
+      referencedRelation: "v_session_balances"
+      referencedColumns: ["session_participant_id"]
+    },{
+      foreignKeyName: "in_between_seats_session_participant_id_fkey"
+      columns: ["session_participant_id"]
+isOneToOne: true
+      referencedRelation: "v_session_standings"
+      referencedColumns: ["session_participant_id"]
+    }
+                  ]
+                },"in_between_sessions": {
+                  Row: {
+                    "auto_refill": boolean,"created_at": string,"current_turn_participant_id": string | null,"ended_at": string | null,"refill_cents": number,"session_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auto_refill"?: boolean,"created_at"?: string,"current_turn_participant_id"?: string | null,"ended_at"?: string | null,"refill_cents": number,"session_id": string
+                  }
+                  Update: {
+                    "auto_refill"?: boolean,"created_at"?: string,"current_turn_participant_id"?: string | null,"ended_at"?: string | null,"refill_cents"?: number,"session_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "in_between_sessions_current_turn_participant_id_fkey"
+      columns: ["current_turn_participant_id"]
+isOneToOne: false
+      referencedRelation: "session_participants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_sessions_current_turn_participant_id_fkey"
+      columns: ["current_turn_participant_id"]
+isOneToOne: false
+      referencedRelation: "v_session_balances"
+      referencedColumns: ["session_participant_id"]
+    },{
+      foreignKeyName: "in_between_sessions_current_turn_participant_id_fkey"
+      columns: ["current_turn_participant_id"]
+isOneToOne: false
+      referencedRelation: "v_session_standings"
+      referencedColumns: ["session_participant_id"]
+    },{
+      foreignKeyName: "in_between_sessions_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: true
+      referencedRelation: "game_sessions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"in_between_turns": {
+                  Row: {
+                    "action": Database["public"]['Enums']["in_between_turn_action"],"bet_cents": number | null,"created_at": string,"created_by": string | null,"entry_id": string | null,"id": string,"idempotency_key": string,"pot_id": string,"reversed_at": string | null,"session_id": string,"session_participant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": Database["public"]['Enums']["in_between_turn_action"],"bet_cents"?: number | null,"created_at"?: string,"created_by"?: string | null,"entry_id"?: string | null,"id"?: string,"idempotency_key"?: string,"pot_id": string,"reversed_at"?: string | null,"session_id": string,"session_participant_id": string
+                  }
+                  Update: {
+                    "action"?: Database["public"]['Enums']["in_between_turn_action"],"bet_cents"?: number | null,"created_at"?: string,"created_by"?: string | null,"entry_id"?: string | null,"id"?: string,"idempotency_key"?: string,"pot_id"?: string,"reversed_at"?: string | null,"session_id"?: string,"session_participant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "in_between_turns_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "room_participants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_turns_entry_id_fkey"
+      columns: ["entry_id"]
+isOneToOne: false
+      referencedRelation: "in_between_pot_entries"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_turns_pot_id_fkey"
+      columns: ["pot_id"]
+isOneToOne: false
+      referencedRelation: "in_between_pots"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_turns_pot_id_fkey"
+      columns: ["pot_id"]
+isOneToOne: false
+      referencedRelation: "v_in_between_pot_totals"
+      referencedColumns: ["pot_id"]
+    },{
+      foreignKeyName: "in_between_turns_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "game_sessions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_turns_session_participant_id_fkey"
+      columns: ["session_participant_id"]
+isOneToOne: false
+      referencedRelation: "session_participants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_turns_session_participant_id_fkey"
+      columns: ["session_participant_id"]
+isOneToOne: false
+      referencedRelation: "v_session_balances"
+      referencedColumns: ["session_participant_id"]
+    },{
+      foreignKeyName: "in_between_turns_session_participant_id_fkey"
+      columns: ["session_participant_id"]
+isOneToOne: false
+      referencedRelation: "v_session_standings"
+      referencedColumns: ["session_participant_id"]
+    }
+                  ]
                 },"profiles": {
                   Row: {
                     "avatar_url": string | null,"bio": string | null,"created_at": string,"display_name": string,"id": string,"updated_at": string
@@ -335,14 +573,14 @@ isOneToOne: true
                   ]
                 },"rooms": {
                   Row: {
-                    "closed_at": string | null,"code": string,"created_at": string,"currency_symbol": string,"game_type": Database["public"]['Enums']["game_type"],"id": string,"max_players": number | null,"name": string,"owner_id": string,"starting_balance_cents": number,"status": Database["public"]['Enums']["room_status"],"visibility": Database["public"]['Enums']["room_visibility"]
+                    "closed_at": string | null,"code": string,"created_at": string,"currency_symbol": string,"game_type": Database["public"]['Enums']["game_type"],"id": string,"max_players": number | null,"name": string,"owner_id": string,"pot_refill_cents": number | null,"starting_balance_cents": number,"status": Database["public"]['Enums']["room_status"],"visibility": Database["public"]['Enums']["room_visibility"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "closed_at"?: string | null,"code": string,"created_at"?: string,"currency_symbol"?: string,"game_type"?: Database["public"]['Enums']["game_type"],"id"?: string,"max_players"?: number | null,"name": string,"owner_id": string,"starting_balance_cents"?: number,"status"?: Database["public"]['Enums']["room_status"],"visibility"?: Database["public"]['Enums']["room_visibility"]
+                    "closed_at"?: string | null,"code": string,"created_at"?: string,"currency_symbol"?: string,"game_type"?: Database["public"]['Enums']["game_type"],"id"?: string,"max_players"?: number | null,"name": string,"owner_id": string,"pot_refill_cents"?: number | null,"starting_balance_cents"?: number,"status"?: Database["public"]['Enums']["room_status"],"visibility"?: Database["public"]['Enums']["room_visibility"]
                   }
                   Update: {
-                    "closed_at"?: string | null,"code"?: string,"created_at"?: string,"currency_symbol"?: string,"game_type"?: Database["public"]['Enums']["game_type"],"id"?: string,"max_players"?: number | null,"name"?: string,"owner_id"?: string,"starting_balance_cents"?: number,"status"?: Database["public"]['Enums']["room_status"],"visibility"?: Database["public"]['Enums']["room_visibility"]
+                    "closed_at"?: string | null,"code"?: string,"created_at"?: string,"currency_symbol"?: string,"game_type"?: Database["public"]['Enums']["game_type"],"id"?: string,"max_players"?: number | null,"name"?: string,"owner_id"?: string,"pot_refill_cents"?: number | null,"starting_balance_cents"?: number,"status"?: Database["public"]['Enums']["room_status"],"visibility"?: Database["public"]['Enums']["room_visibility"]
                   }
                   Relationships: [
                     {
@@ -546,7 +784,59 @@ isOneToOne: true
                 }
           }
           Views: {
-            "v_leaderboard_stats": {
+            "v_in_between_player_balances": {
+                  Row: {
+                    "avatar_url": string | null,"display_name": string,"is_guest": boolean,"is_in_current_pot": boolean,"net_cents": number | null,"paid_cents": number | null,"room_participant_id": string,"session_id": string,"session_participant_id": string,"turn_order": number,"user_id": string | null,"wants_next_pot": boolean,"won_cents": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "in_between_seats_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "game_sessions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_seats_session_participant_id_fkey"
+      columns: ["session_participant_id"]
+isOneToOne: true
+      referencedRelation: "session_participants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "in_between_seats_session_participant_id_fkey"
+      columns: ["session_participant_id"]
+isOneToOne: true
+      referencedRelation: "v_session_balances"
+      referencedColumns: ["session_participant_id"]
+    },{
+      foreignKeyName: "in_between_seats_session_participant_id_fkey"
+      columns: ["session_participant_id"]
+isOneToOne: true
+      referencedRelation: "v_session_standings"
+      referencedColumns: ["session_participant_id"]
+    },{
+      foreignKeyName: "session_participants_participant_id_fkey"
+      columns: ["room_participant_id"]
+isOneToOne: false
+      referencedRelation: "room_participants"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"v_in_between_pot_totals": {
+                  Row: {
+                    "bet_count": number | null,"closed_at": string | null,"contributor_count": number | null,"has_bets": boolean | null,"opened_at": string,"opened_reason": string,"pot_cents": number | null,"pot_id": string,"pot_number": number,"session_id": string,"status": Database["public"]['Enums']["in_between_pot_status"]
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "in_between_pots_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "game_sessions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"v_leaderboard_stats": {
                   Row: {
                     "avatar_url": string | null,"currency_symbol": string,"display_name": string | null,"is_guest": boolean | null,"losses": number | null,"net_cents": number | null,"sessions_played": number | null,"total_losses_cents": number | null,"total_winnings_cents": number | null,"user_id": string | null,"wins": number | null
                   }
@@ -611,7 +901,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "assign_dealer":
+            "adjust_in_between_pot":
+{ Args: { "p_amount_cents": number,"p_direction": number,"p_idempotency_key"?: string,"p_note"?: string,"p_session_id": string,"p_session_participant_id": string }; Returns: string
+                           },
+"assign_dealer":
 { Args: { "p_dealer_participant_id": string,"p_session_id": string }; Returns: {
               "betting_locked_at": string | null,
 "created_by": string | null,
@@ -644,6 +937,12 @@ isOneToOne: false
 "close_room":
 { Args: { "p_room_id": string }; Returns: undefined
                            },
+"collect_in_between_pot":
+{ Args: { "p_idempotency_key"?: string,"p_session_id": string }; Returns: string
+                           },
+"complete_blackjack_session":
+{ Args: { "p_individual_debts": Json,"p_optimized_transfers": Json,"p_session_id": string }; Returns: string
+                           },
 "complete_session":
 { Args: { "p_individual_debts": Json,"p_optimized_transfers": Json,"p_session_id": string }; Returns: string
                            },
@@ -674,6 +973,28 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"create_in_between_room":
+{ Args: { "p_code": string,"p_currency_symbol": string,"p_max_players": number,"p_name": string,"p_password_hash"?: string,"p_pot_refill_cents": number,"p_visibility": Database["public"]['Enums']["room_visibility"] }; Returns: {
+              "closed_at": string | null,
+"code": string,
+"created_at": string,
+"currency_symbol": string,
+"game_type": Database["public"]['Enums']["game_type"],
+"id": string,
+"max_players": number | null,
+"name": string,
+"owner_id": string,
+"pot_refill_cents": number | null,
+"starting_balance_cents": number,
+"status": Database["public"]['Enums']["room_status"],
+"visibility": Database["public"]['Enums']["room_visibility"]
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "rooms"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "create_room":
 { Args: { "p_code": string,"p_currency_symbol": string,"p_max_players": number,"p_name": string,"p_password_hash"?: string,"p_starting_balance_cents": number,"p_visibility": Database["public"]['Enums']["room_visibility"] }; Returns: {
               "closed_at": string | null,
@@ -685,6 +1006,29 @@ isOneToOne: false
 "max_players": number | null,
 "name": string,
 "owner_id": string,
+"pot_refill_cents": number | null,
+"starting_balance_cents": number,
+"status": Database["public"]['Enums']["room_status"],
+"visibility": Database["public"]['Enums']["room_visibility"]
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "rooms"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"create_room_internal":
+{ Args: { "p_code": string,"p_currency_symbol": string,"p_game_type": Database["public"]['Enums']["game_type"],"p_max_players": number,"p_name": string,"p_password_hash": string,"p_pot_refill_cents": number,"p_starting_balance_cents": number,"p_visibility": Database["public"]['Enums']["room_visibility"] }; Returns: {
+              "closed_at": string | null,
+"code": string,
+"created_at": string,
+"currency_symbol": string,
+"game_type": Database["public"]['Enums']["game_type"],
+"id": string,
+"max_players": number | null,
+"name": string,
+"owner_id": string,
+"pot_refill_cents": number | null,
 "starting_balance_cents": number,
 "status": Database["public"]['Enums']["room_status"],
 "visibility": Database["public"]['Enums']["room_visibility"]
@@ -698,6 +1042,9 @@ isOneToOne: false
 "end_dealer_round":
 { Args: { "p_session_id": string }; Returns: undefined
                            },
+"end_in_between_game":
+{ Args: { "p_idempotency_key"?: string,"p_individual_debts": Json,"p_optimized_transfers": Json,"p_session_id": string }; Returns: string
+                           },
 "finalize_blackjack_round":
 { Args: { "p_allow_incomplete"?: boolean,"p_idempotency_key": string,"p_round_id": string }; Returns: string
                            },
@@ -705,6 +1052,21 @@ isOneToOne: false
 { Args: { "p_currency"?: string,"p_scope"?: string }; Returns: {
               "avatar_url": string,"display_name": string,"net_cents": number,"rank_position": number,"sessions_played": number,"total_losses_cents": number,"total_winnings_cents": number,"user_id": string,"win_rate": number,"wins": number
             }[]
+                           },
+"in_between_advance_turn":
+{ Args: { "p_after_session_participant_id": string,"p_session_id": string }; Returns: string
+                           },
+"in_between_open_pot":
+{ Args: { "p_actor"?: string,"p_idempotency_key": string,"p_reason": string,"p_session_id": string }; Returns: string
+                           },
+"in_between_pot_cents":
+{ Args: { "p_pot_id": string }; Returns: number
+                           },
+"in_between_pot_has_bets":
+{ Args: { "p_pot_id": string }; Returns: boolean
+                           },
+"is_in_between_host":
+{ Args: { "p_session_id": string }; Returns: boolean
                            },
 "is_room_member":
 { Args: { "p_room_id": string }; Returns: boolean
@@ -738,6 +1100,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"record_in_between_bet":
+{ Args: { "p_amount_cents": number,"p_idempotency_key"?: string,"p_outcome": string,"p_session_id": string,"p_session_participant_id": string }; Returns: string
+                           },
 "record_transaction":
 { Args: { "p_amount_cents": number,"p_from_participant_id": string,"p_idempotency_key"?: string,"p_kind"?: Database["public"]['Enums']["transaction_kind"],"p_note"?: string,"p_session_id": string,"p_to_participant_id": string }; Returns: {
               "amount_cents": number,
@@ -767,6 +1132,9 @@ isOneToOne: false
                            },
 "remove_participant":
 { Args: { "p_participant_id": string }; Returns: undefined
+                           },
+"reorder_in_between_seats":
+{ Args: { "p_session_id": string,"p_session_participant_ids": (string)[] }; Returns: undefined
                            },
 "respond_friend_request":
 { Args: { "p_accept": boolean,"p_request_id": string }; Returns: undefined
@@ -801,6 +1169,12 @@ isOneToOne: false
 "send_friend_request":
 { Args: { "p_addressee_id": string }; Returns: string
                            },
+"set_in_between_participation":
+{ Args: { "p_session_id": string,"p_session_participant_id": string,"p_sit_out": boolean }; Returns: undefined
+                           },
+"set_in_between_turn":
+{ Args: { "p_session_id": string,"p_session_participant_id": string }; Returns: undefined
+                           },
 "set_round_bet_limits":
 { Args: { "p_max_bet_cents": number,"p_min_bet_cents": number,"p_round_id": string }; Returns: {
               "betting_locked_at": string | null,
@@ -825,6 +1199,15 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"share_in_between_pot":
+{ Args: { "p_idempotency_key"?: string,"p_session_id": string }; Returns: undefined
+                           },
+"skip_in_between_turn":
+{ Args: { "p_idempotency_key"?: string,"p_session_id": string }; Returns: string
+                           },
+"start_in_between_session":
+{ Args: { "p_room_id": string }; Returns: string
+                           },
 "start_session":
 { Args: { "p_dealer_participant_id"?: string,"p_room_id": string }; Returns: string
                            },
@@ -882,6 +1265,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"undo_last_in_between_turn":
+{ Args: { "p_session_id": string }; Returns: undefined
+                           },
 "verify_all_round_results":
 { Args: { "p_round_id": string }; Returns: number
                            },
@@ -914,7 +1300,7 @@ isOneToOne: false
       } }
           }
           Enums: {
-            "friendship_request_status": "pending"|"accepted"|"rejected"|"cancelled","game_type": "blackjack","room_status": "open"|"closed","room_visibility": "private"|"public","round_entry_status": "awaiting_bet"|"bet_placed"|"submitted"|"verified"|"corrected"|"voided","round_result_type": "win"|"lose"|"draw"|"blackjack"|"manual","round_status": "active"|"closed","session_status": "active"|"completed"|"cancelled","transaction_kind": "transfer"|"adjustment"|"reversal"
+            "friendship_request_status": "pending"|"accepted"|"rejected"|"cancelled","game_type": "blackjack"|"in_between","in_between_entry_kind": "refill"|"bet_loss"|"deposit"|"bet_win"|"share"|"refund"|"withdrawal"|"reversal","in_between_pot_status": "active"|"closed","in_between_turn_action": "win"|"lose"|"skip","room_status": "open"|"closed","room_visibility": "private"|"public","round_entry_status": "awaiting_bet"|"bet_placed"|"submitted"|"verified"|"corrected"|"voided","round_result_type": "win"|"lose"|"draw"|"blackjack"|"manual","round_status": "active"|"closed","session_status": "active"|"completed"|"cancelled","transaction_kind": "transfer"|"adjustment"|"reversal"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1034,7 +1420,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "friendship_request_status": ["pending", "accepted", "rejected", "cancelled"],"game_type": ["blackjack"],"room_status": ["open", "closed"],"room_visibility": ["private", "public"],"round_entry_status": ["awaiting_bet", "bet_placed", "submitted", "verified", "corrected", "voided"],"round_result_type": ["win", "lose", "draw", "blackjack", "manual"],"round_status": ["active", "closed"],"session_status": ["active", "completed", "cancelled"],"transaction_kind": ["transfer", "adjustment", "reversal"]
+            "friendship_request_status": ["pending", "accepted", "rejected", "cancelled"],"game_type": ["blackjack", "in_between"],"in_between_entry_kind": ["refill", "bet_loss", "deposit", "bet_win", "share", "refund", "withdrawal", "reversal"],"in_between_pot_status": ["active", "closed"],"in_between_turn_action": ["win", "lose", "skip"],"room_status": ["open", "closed"],"room_visibility": ["private", "public"],"round_entry_status": ["awaiting_bet", "bet_placed", "submitted", "verified", "corrected", "voided"],"round_result_type": ["win", "lose", "draw", "blackjack", "manual"],"round_status": ["active", "closed"],"session_status": ["active", "completed", "cancelled"],"transaction_kind": ["transfer", "adjustment", "reversal"]
           }
         }
 } as const
