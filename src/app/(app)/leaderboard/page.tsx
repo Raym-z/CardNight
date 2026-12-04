@@ -10,6 +10,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth";
 import { getLeaderboard, type LeaderboardEntry } from "@/lib/data/stats";
+import {
+  CURRENCY_CODES,
+  DEFAULT_CURRENCY,
+  isCurrencyCode,
+} from "@/lib/finance/currency";
 import { formatCents } from "@/lib/finance/money";
 import { cn } from "@/lib/utils";
 
@@ -37,13 +42,15 @@ function LeaderboardEntryShell({
 export default async function LeaderboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ scope?: string }>;
+  searchParams: Promise<{ scope?: string; currency?: string }>;
 }) {
   const { user, profile } = await requireUser("/leaderboard");
   const params = await searchParams;
   const scope = profile && params.scope === "friends" ? "friends" : "global";
+  const currencyParam = params.currency ?? "";
+  const currency = isCurrencyCode(currencyParam) ? currencyParam : DEFAULT_CURRENCY;
   const viewerId = profile?.id ?? user.id;
-  const entries = await getLeaderboard(viewerId, scope);
+  const entries = await getLeaderboard(viewerId, scope, currency);
 
   const podium = entries.slice(0, 3);
 
@@ -54,33 +61,51 @@ export default async function LeaderboardPage({
         title={scope === "friends" ? "Among friends" : "Global standings"}
         description={
           profile
-            ? "Ranked by lifetime net profit — never by gross winnings. Only completed sessions count."
-            : "Ranked by lifetime net profit. Guest totals follow your anonymous session and latest completed-game name."
+            ? `Ranked by lifetime net profit in ${currency} — never by gross winnings. Only completed sessions in ${currency} count.`
+            : `Ranked by lifetime net profit in ${currency}. Guest totals follow your anonymous session and latest completed-game name.`
         }
         action={
-          profile ? (
+          <div className="flex flex-col items-start gap-2 sm:items-end">
             <div className="flex rounded-xl border border-border bg-[#0e1014] p-1">
-              {(
-                [
-                  ["global", "Global"],
-                  ["friends", "Friends"],
-                ] as const
-              ).map(([value, label]) => (
+              {CURRENCY_CODES.map((code) => (
                 <Link
-                  key={value}
-                  href={`/leaderboard?scope=${value}`}
+                  key={code}
+                  href={`/leaderboard?scope=${scope}&currency=${code}`}
                   className={cn(
-                    "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
-                    scope === value
+                    "rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors",
+                    currency === code
                       ? "bg-white/[0.08] text-foreground"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {label}
+                  {code}
                 </Link>
               ))}
             </div>
-          ) : undefined
+            {profile ? (
+              <div className="flex rounded-xl border border-border bg-[#0e1014] p-1">
+                {(
+                  [
+                    ["global", "Global"],
+                    ["friends", "Friends"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <Link
+                    key={value}
+                    href={`/leaderboard?scope=${value}&currency=${currency}`}
+                    className={cn(
+                      "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                      scope === value
+                        ? "bg-white/[0.08] text-foreground"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {label}
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+          </div>
         }
       />
 
@@ -90,8 +115,8 @@ export default async function LeaderboardPage({
           title={scope === "friends" ? "No friends on the board yet" : "No players yet"}
           description={
             scope === "friends"
-              ? "Add friends to compare lifetime results in private."
-              : "Completed sessions will populate the standings."
+              ? `Add friends to compare ${currency} results in private.`
+              : `Completed ${currency} sessions will populate the standings.`
           }
           action={
             scope === "friends" ? (
@@ -170,7 +195,7 @@ export default async function LeaderboardPage({
                       {entry.sessionsPlayed} sessions · {Math.round(entry.winRate * 100)}% win rate
                     </p>
                     <div className="mt-2">
-                      <Balance cents={entry.netCents} size="lg" />
+                      <Balance cents={entry.netCents} symbol={currency} size="lg" />
                     </div>
                   </LeaderboardEntryShell>
                 );
@@ -237,7 +262,7 @@ export default async function LeaderboardPage({
                         ) : null}
                       </span>
                       <span className="block text-[10px] text-muted-foreground sm:hidden">
-                        {entry.sessionsPlayed} sessions · {formatCents(entry.totalWinningsCents)} won
+                        {entry.sessionsPlayed} sessions · {formatCents(entry.totalWinningsCents, currency)} won
                       </span>
                     </span>
                   </span>
@@ -245,13 +270,13 @@ export default async function LeaderboardPage({
                     {entry.sessionsPlayed}
                   </span>
                   <span className="hidden text-right text-xs text-success sm:block">
-                    {formatCents(entry.totalWinningsCents)}
+                    {formatCents(entry.totalWinningsCents, currency)}
                   </span>
                   <span className="hidden text-right text-xs text-danger sm:block">
-                    −{formatCents(entry.totalLossesCents)}
+                    −{formatCents(entry.totalLossesCents, currency)}
                   </span>
                   <span className="text-right sm:text-right">
-                    <Balance cents={entry.netCents} size="sm" />
+                    <Balance cents={entry.netCents} symbol={currency} size="sm" />
                   </span>
                   <span className="hidden text-right text-xs text-muted-foreground sm:block">
                     {entry.sessionsPlayed > 0 ? `${Math.round(entry.winRate * 100)}%` : "—"}
@@ -262,8 +287,8 @@ export default async function LeaderboardPage({
           </div>
 
           <p className="text-center text-[10px] text-muted-foreground">
-            Lifetime totals across completed sessions. Guest rows follow the anonymous session and
-            latest completed-game name; a new guest session creates a separate entry.
+            Lifetime {currency} totals across completed sessions. Guest rows follow the anonymous
+            session and latest completed-game name; a new guest session creates a separate entry.
           </p>
         </>
       )}

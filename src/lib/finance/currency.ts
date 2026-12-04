@@ -2,7 +2,7 @@ export const CURRENCY_CODES = ["IDR", "USD", "SGD", "EUR"] as const;
 
 export type CurrencyCode = (typeof CURRENCY_CODES)[number];
 
-export const DEFAULT_CURRENCY: CurrencyCode = "USD";
+export const DEFAULT_CURRENCY: CurrencyCode = "IDR";
 
 export const CURRENCY_OPTIONS: { value: CurrencyCode; label: string }[] = [
   { value: "IDR", label: "IDR — Indonesian rupiah" },

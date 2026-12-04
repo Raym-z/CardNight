@@ -120,7 +120,7 @@ All functions are `SECURITY DEFINER` with `search_path = public` and explicit ch
 | `cancel_session` | room owner |
 | `remove_participant` / `close_room` | room owner |
 | `send_friend_request` / `respond_friend_request` / `cancel_friend_request` / `remove_friend` | authenticated registered user |
-| `get_leaderboard` | authenticated registered profile |
+| `get_leaderboard` | authenticated user (registered or guest), scoped per currency |
 
 `record_transaction` re-checks:
 - session active
@@ -185,7 +185,11 @@ joining `session_participants.final_balance_cents` to permanent
 - anonymous guest identities (`is_guest = true`) keyed by auth user ID, using
   the name/avatar from their most recent completed session.
 
-For both:
+Rows are grouped by `(user_id, currency_symbol)`, so a player who plays IDR and
+USD has separate standings, and one currency's cents are never added to another.
+The leaderboard defaults to IDR and can be filtered to USD, SGD, or EUR.
+
+For each currency:
 
 - total winnings = sum of positive finals
 - total losses = absolute sum of negative finals

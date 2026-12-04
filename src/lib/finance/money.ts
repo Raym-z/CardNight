@@ -47,7 +47,7 @@ export function formatCents(cents: number, symbol = "$"): string {
   assertCents(cents);
   const absolute = Math.abs(cents);
   const fractionDigits = absolute % 100 === 0 ? 0 : 2;
-  const amount = new Intl.NumberFormat("en-US", {
+  const amount = new Intl.NumberFormat(symbol === "IDR" ? "id-ID" : "en-US", {
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
   }).format(absolute / 100);

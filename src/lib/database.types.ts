@@ -548,7 +548,7 @@ isOneToOne: true
           Views: {
             "v_leaderboard_stats": {
                   Row: {
-                    "avatar_url": string | null,"display_name": string | null,"is_guest": boolean | null,"losses": number | null,"net_cents": number | null,"sessions_played": number | null,"total_losses_cents": number | null,"total_winnings_cents": number | null,"user_id": string | null,"wins": number | null
+                    "avatar_url": string | null,"currency_symbol": string,"display_name": string | null,"is_guest": boolean | null,"losses": number | null,"net_cents": number | null,"sessions_played": number | null,"total_losses_cents": number | null,"total_winnings_cents": number | null,"user_id": string | null,"wins": number | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -702,7 +702,7 @@ isOneToOne: false
 { Args: { "p_allow_incomplete"?: boolean,"p_idempotency_key": string,"p_round_id": string }; Returns: string
                            },
 "get_leaderboard":
-{ Args: { "p_scope"?: string }; Returns: {
+{ Args: { "p_currency"?: string,"p_scope"?: string }; Returns: {
               "avatar_url": string,"display_name": string,"net_cents": number,"rank_position": number,"sessions_played": number,"total_losses_cents": number,"total_winnings_cents": number,"user_id": string,"win_rate": number,"wins": number
             }[]
                            },

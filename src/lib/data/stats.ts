@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Database } from "@/lib/database.types";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { CurrencyCode } from "@/lib/finance/currency";
 
 export type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 export type ParticipantRow = Database["public"]["Tables"]["room_participants"]["Row"];
@@ -70,6 +71,7 @@ export type LeaderboardEntry = ProfileStats & {
 export async function getLeaderboard(
   viewerId: string,
   scope: "global" | "friends",
+  currency: CurrencyCode,
 ): Promise<LeaderboardEntry[]> {
   const admin = createAdminClient();
   const [{ data: rows }, { data: friendships }] = await Promise.all([
@@ -83,7 +85,7 @@ export async function getLeaderboard(
   type LeaderboardRow = Database["public"]["Views"]["v_leaderboard_stats"]["Row"];
   type IdentifiedRow = LeaderboardRow & { user_id: string };
   const filtered = (rows ?? []).filter((row): row is IdentifiedRow => {
-    if (!row.user_id) return false;
+    if (!row.user_id || row.currency_symbol !== currency) return false;
     if (scope === "global") return true;
     return !row.is_guest && (friendIds.has(row.user_id) || row.user_id === viewerId);
   });

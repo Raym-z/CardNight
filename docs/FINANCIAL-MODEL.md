@@ -8,6 +8,8 @@ Every monetary value is an integer number of **minor units** (cents).
 - Stored as Postgres `bigint` (`amount_cents`, `balance_cents`).
 - Never converted to a float for arithmetic. Formatting is the only place division
   by 100 happens, via `Intl.NumberFormat`.
+- IDR uses Indonesian grouping (`IDR 15.000`); USD, SGD, and EUR use `en-US`
+  grouping. Leaderboard totals are filtered per currency.
 
 Negative input is rejected at three layers:
 
@@ -243,6 +245,8 @@ Settlement is a derived plan, not a payment tracker:
 | Finalization is idempotent and writes once | integration suite |
 | Realtime round-entry updates | integration suite |
 | Guest leaderboard aggregation | integration suite (same guest across rooms, latest completed name, separate new guest identity) |
+| Leaderboard currency separation | integration suite (USD and IDR rows stay separate) |
+| IDR thousands separators | `money.test.ts` (`IDR 15.000`) |
 | Decimal currency amounts | `money.test.ts` + settlement cents |
 | Negative / zero transaction attempts | money + `computeBalances` |
 | Duplicate submissions | integration suite (idempotency replay, single row) |

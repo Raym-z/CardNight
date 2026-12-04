@@ -76,6 +76,12 @@ describe("formatting", () => {
     expect(formatCompactCents(150000, "SGD")).toBe("SGD 1.5k");
   });
 
+  it("uses Indonesian thousands separators for IDR", () => {
+    expect(formatCents(1_500_000, "IDR")).toBe("IDR 15.000");
+    expect(formatCents(-1_500_050, "IDR")).toBe("IDR 15.000,50");
+    expect(formatSignedCents(1_500_000, "IDR")).toBe("+IDR 15.000");
+  });
+
   it("rejects non-integer cents", () => {
     expect(() => assertCents(1.5)).toThrow(MoneyError);
     expect(() => formatCents(Number.NaN)).toThrow(MoneyError);

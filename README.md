@@ -14,7 +14,7 @@ No card dealing, no hand evaluation, no slot-machine gimmicks — just an honest
 - **Optimized debt settlement** using an exact minimum-transfer solver for groups up to 14, with a greedy fallback.
 - **Individual debts view** preserved alongside the optimized plan.
 - **Guest-first joining** — one tap, funny name, DiceBear avatar, no account.
-- **Fixed currency choices** — each room uses IDR, USD, SGD, or EUR.
+- **Fixed currency choices** — IDR by default, plus USD, SGD, and EUR. Leaderboards are filtered per currency.
 - **Guest leaderboard identities** — guests are ranked by their anonymous session, with their latest completed-game name, without a claim flow.
 - **Registered identity** with unique display names, avatars, friendships, lifetime stats, and leaderboards.
 - **Full history** with paginated round-by-round bets, results, corrections, and settlement plans.
@@ -191,7 +191,7 @@ Read [docs/FINANCIAL-MODEL.md](docs/FINANCIAL-MODEL.md) for the exact settlement
 - Registered players use Supabase email/password auth and have a `profiles` row.
 - Guests use a Supabase **anonymous session** — no email, no password, no profile. Their identity lives in `room_participants` with `is_guest = true`, scoped to one room and persisted by the auth cookie across refreshes.
 - Guest names are generated from a 64 × 64 word list (4,096 combinations), retried on collision, and avatars are deterministic DiceBear SVGs.
-- Guests appear on the leaderboard under their anonymous auth identity. Their row uses the latest completed-game name and aggregates results across rooms. A new anonymous session creates a separate identity; there is no automatic history merge.
+- Guests appear on the leaderboard under their anonymous auth identity. Their row uses the latest completed-game name and aggregates completed results in the selected currency. A new anonymous session creates a separate identity; there is no automatic history merge.
 - `room_participants.claimed_by` / `claimed_at` are reserved so guest history can be explicitly claimed later. Registration deliberately **does not** link anonymous history; signing up while anonymous signs the guest session out first.
 
 More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#identity-model).
@@ -220,6 +220,6 @@ Example: A → B $20, B → C $20 becomes **A → C $20** (2 debts, 1 transfer).
 
 - Blackjack is the only game type, by design. No gameplay is simulated.
 - Public-room discovery is implemented as a visibility flag; private rooms are link-only.
-- Lifetime leaderboards aggregate cents across rooms. If you run mixed display currencies, treat the leaderboard as a single normalized unit.
+- Leaderboards are filtered per room currency, so IDR, USD, SGD, and EUR totals are never mixed. IDR amounts use Indonesian thousands separators, e.g. `IDR 15.000`.
 - The settlement snapshot is generated at session completion. New transactions are blocked afterwards; corrections require a future explicit audit workflow.
 - Profile images are validated (type/size) and stored in the public `avatars` bucket.

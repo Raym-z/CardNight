@@ -100,13 +100,13 @@ async function createUser(label) {
   return { id: data.user.id, client, profile };
 }
 
-async function createRoom(client, name) {
+async function createRoom(client, name, currency = "USD") {
   const code = `IT${Math.floor(Math.random() * 900000 + 100000)}`;
   const room = expectOk(
     await client.rpc("create_room", {
       p_name: name,
       p_code: code,
-      p_currency_symbol: "USD",
+      p_currency_symbol: currency,
       p_starting_balance_cents: 0,
       p_max_players: null,
       p_visibility: "private",
@@ -1292,8 +1292,9 @@ async function main() {
     guestName,
     amountCents,
     roomName,
+    currency = "USD",
   }) {
-    const guestRoom = await createRoom(statsOwner.client, roomName);
+    const guestRoom = await createRoom(statsOwner.client, roomName, currency);
     expectOk(
       await admin.rpc("join_room_as_user", {
         p_room_id: guestRoom.id,
@@ -1375,18 +1376,34 @@ async function main() {
     amountCents: 2000,
     roomName: "Integration Guest Stats B",
   });
+  await completeGuestWin({
+    guestId: guestA.data.user.id,
+    guestName: "Big Cow",
+    amountCents: 150_000,
+    roomName: "Integration Guest Stats IDR",
+    currency: "IDR",
+  });
 
-  const { data: guestRow } = await admin
+  const { data: guestRows } = await admin
     .from("v_leaderboard_stats")
     .select("*")
-    .eq("user_id", guestA.data.user.id)
-    .single();
-  check(guestRow?.display_name === "Big Cow", "guest leaderboard uses the latest completed name");
+    .eq("user_id", guestA.data.user.id);
+  const guestUsdRow = guestRows?.find((row) => row.currency_symbol === "USD");
+  const guestIdrRow = guestRows?.find((row) => row.currency_symbol === "IDR");
+  check(guestRows?.length === 2, "leaderboard keeps currencies in separate rows");
   check(
-    Number(guestRow?.net_cents) === 7000 && Number(guestRow?.sessions_played) === 2,
-    "the same anonymous guest aggregates across rooms",
+    guestUsdRow?.display_name === "Big Cow",
+    "guest leaderboard uses the latest completed name",
   );
-  check(guestRow?.is_guest === true, "guest identity is marked as a guest");
+  check(
+    Number(guestUsdRow?.net_cents) === 7000 && Number(guestUsdRow?.sessions_played) === 2,
+    "the same anonymous guest aggregates USD rooms",
+  );
+  check(
+    Number(guestIdrRow?.net_cents) === 150_000 && Number(guestIdrRow?.sessions_played) === 1,
+    "IDR totals are not mixed with USD",
+  );
+  check(guestUsdRow?.is_guest === true, "guest identity is marked as a guest");
 
   const guestClientB = createClient(url, anonKey, {
     auth: { autoRefreshToken: false, persistSession: false },
@@ -1407,7 +1424,8 @@ async function main() {
     .eq("user_id", guestB.data.user.id)
     .single();
   check(
-    secondGuestRow?.user_id !== guestRow?.user_id && Number(secondGuestRow?.net_cents) === 1000,
+    secondGuestRow?.user_id !== guestUsdRow?.user_id &&
+      Number(secondGuestRow?.net_cents) === 1000,
     "a new guest session with the same name remains a separate identity",
   );
 
@@ -1440,6 +1458,7 @@ async function main() {
     .from("v_leaderboard_stats")
     .select("*")
     .eq("user_id", statsOwner.id)
+    .eq("currency_symbol", "USD")
     .maybeSingle();
   check(ownerLeaderboardRow?.is_guest === false, "registered players remain non-guest");
 
