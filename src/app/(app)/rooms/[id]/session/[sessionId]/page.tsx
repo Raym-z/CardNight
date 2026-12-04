@@ -45,13 +45,11 @@ export default async function SessionPage({
     room,
     standings,
     rounds,
-    transactions,
     activeRound,
     settlement,
     viewerSessionParticipantId,
     isOwner,
     isDealer,
-    canOperate,
   } = details;
 
   const isActive = session.status === "active";
@@ -219,13 +217,7 @@ export default async function SessionPage({
               <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
                 Round ledger
               </h2>
-              <RoundHistory
-                rounds={rounds}
-                transactions={transactions}
-                canOperate={canOperate}
-                currencySymbol={room.currency_symbol}
-                sessionActive
-              />
+              <RoundHistory rounds={rounds} currencySymbol={room.currency_symbol} />
             </div>
           </div>
 
@@ -315,13 +307,7 @@ export default async function SessionPage({
             <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
               Round-by-round
             </h2>
-            <RoundHistory
-              rounds={rounds}
-              transactions={transactions}
-              canOperate={false}
-              currencySymbol={room.currency_symbol}
-              sessionActive={false}
-            />
+            <RoundHistory rounds={rounds} currencySymbol={room.currency_symbol} />
           </div>
         </div>
       )}
