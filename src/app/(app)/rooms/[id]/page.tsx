@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,7 +7,6 @@ import {
   Coins,
   Hash,
   LockKeyhole,
-  Play,
   Settings2,
   Users,
 } from "lucide-react";
@@ -68,6 +67,10 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
         </div>
       </div>
     );
+  }
+
+  if (activeSession) {
+    redirect(`/rooms/${room.id}/session/${activeSession.id}`);
   }
 
   const canStart = isOwner && !activeSession && room.status === "open" && participants.length >= 2;
@@ -163,26 +166,7 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
         </div>
       </div>
 
-      {activeSession ? (
-        <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-primary/25 bg-primary/[0.055] p-4 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-3">
-            <span className="grid size-10 place-items-center rounded-xl bg-primary/15 text-primary">
-              <Play className="size-4 fill-current" />
-            </span>
-            <div>
-              <p className="text-sm font-bold">Session #{activeSession.session_number} is in progress</p>
-              <p className="text-[11px] text-muted-foreground">
-                Started {formatDateTime(activeSession.started_at)} · balances are live
-              </p>
-            </div>
-          </div>
-          <Button asChild>
-            <Link href={`/rooms/${room.id}/session/${activeSession.id}`}>
-              Resume session <ArrowRight className="size-4" />
-            </Link>
-          </Button>
-        </div>
-      ) : room.status === "closed" ? (
+      {room.status === "closed" ? (
         <div className="rounded-2xl border border-danger/20 bg-danger/[0.05] px-4 py-3 text-[13px] text-danger">
           This room is closed. You can still browse its completed sessions in history.
         </div>
