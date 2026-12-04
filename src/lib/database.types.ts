@@ -546,7 +546,15 @@ isOneToOne: true
                 }
           }
           Views: {
-            "v_profile_stats": {
+            "v_leaderboard_stats": {
+                  Row: {
+                    "avatar_url": string | null,"display_name": string | null,"is_guest": boolean | null,"losses": number | null,"net_cents": number | null,"sessions_played": number | null,"total_losses_cents": number | null,"total_winnings_cents": number | null,"user_id": string | null,"wins": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
+                  ]
+                },"v_profile_stats": {
                   Row: {
                     "avatar_url": string | null,"display_name": string,"losses": number | null,"net_cents": number | null,"sessions_played": number | null,"total_losses_cents": number | null,"total_winnings_cents": number | null,"user_id": string,"wins": number | null
                   }

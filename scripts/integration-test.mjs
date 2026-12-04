@@ -1118,6 +1118,169 @@ async function main() {
   );
   await bjTwo.client.removeChannel(roundEntryChannel);
 
+  // -------------------------------------------------------------------------
+  // Guest leaderboard identities
+  // -------------------------------------------------------------------------
+  console.log("\n  Guest leaderboard identities");
+
+  const statsOwner = await createUser("leaderstats");
+
+  async function completeGuestWin({
+    guestId,
+    guestName,
+    amountCents,
+    roomName,
+  }) {
+    const guestRoom = await createRoom(statsOwner.client, roomName);
+    expectOk(
+      await admin.rpc("join_room_as_user", {
+        p_room_id: guestRoom.id,
+        p_user_id: guestId,
+        p_is_guest: true,
+        p_guest_name: guestName,
+        p_guest_avatar: null,
+      }),
+      `${guestName} joins ${roomName}`,
+    );
+
+    const ownerParticipant = await participantFor(guestRoom.id, statsOwner.id);
+    const guestSessionId = expectOk(
+      await statsOwner.client.rpc("start_session", {
+        p_room_id: guestRoom.id,
+        p_dealer_participant_id: ownerParticipant.id,
+      }),
+      `start guest stats session ${roomName}`,
+    );
+
+    const { data: guestSeats } = await admin
+      .from("session_participants")
+      .select("*")
+      .eq("session_id", guestSessionId);
+    const ownerSeat = guestSeats.find((seat) => seat.participant_id === ownerParticipant.id);
+    const guestSeat = guestSeats.find((seat) => seat.participant_id !== ownerParticipant.id);
+
+    expectOk(
+      await statsOwner.client.rpc("record_transaction", {
+        p_session_id: guestSessionId,
+        p_from_participant_id: ownerSeat.id,
+        p_to_participant_id: guestSeat.id,
+        p_amount_cents: amountCents,
+        p_note: `guest stats ${guestName}`,
+        p_idempotency_key: randomUUID(),
+        p_kind: "transfer",
+      }),
+      `record guest result ${roomName}`,
+    );
+
+    expectOk(
+      await statsOwner.client.rpc("complete_session", {
+        p_session_id: guestSessionId,
+        p_optimized_transfers: [
+          {
+            fromParticipantId: ownerSeat.id,
+            toParticipantId: guestSeat.id,
+            amountCents,
+          },
+        ],
+        p_individual_debts: [
+          {
+            fromParticipantId: ownerSeat.id,
+            toParticipantId: guestSeat.id,
+            amountCents,
+          },
+        ],
+      }),
+      `complete guest stats session ${roomName}`,
+    );
+  }
+
+  const guestClientA = createClient(url, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const guestA = await guestClientA.auth.signInAnonymously();
+  if (!guestA.data.user) throw new Error("guest leaderboard sign-in failed");
+  createdUserIds.push(guestA.data.user.id);
+
+  await completeGuestWin({
+    guestId: guestA.data.user.id,
+    guestName: "Anonymous Panda",
+    amountCents: 5000,
+    roomName: "Integration Guest Stats A",
+  });
+  await completeGuestWin({
+    guestId: guestA.data.user.id,
+    guestName: "Big Cow",
+    amountCents: 2000,
+    roomName: "Integration Guest Stats B",
+  });
+
+  const { data: guestRow } = await admin
+    .from("v_leaderboard_stats")
+    .select("*")
+    .eq("user_id", guestA.data.user.id)
+    .single();
+  check(guestRow?.display_name === "Big Cow", "guest leaderboard uses the latest completed name");
+  check(
+    Number(guestRow?.net_cents) === 7000 && Number(guestRow?.sessions_played) === 2,
+    "the same anonymous guest aggregates across rooms",
+  );
+  check(guestRow?.is_guest === true, "guest identity is marked as a guest");
+
+  const guestClientB = createClient(url, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const guestB = await guestClientB.auth.signInAnonymously();
+  if (!guestB.data.user) throw new Error("second guest leaderboard sign-in failed");
+  createdUserIds.push(guestB.data.user.id);
+
+  await completeGuestWin({
+    guestId: guestB.data.user.id,
+    guestName: "Big Cow",
+    amountCents: 1000,
+    roomName: "Integration Guest Stats C",
+  });
+  const { data: secondGuestRow } = await admin
+    .from("v_leaderboard_stats")
+    .select("*")
+    .eq("user_id", guestB.data.user.id)
+    .single();
+  check(
+    secondGuestRow?.user_id !== guestRow?.user_id && Number(secondGuestRow?.net_cents) === 1000,
+    "a new guest session with the same name remains a separate identity",
+  );
+
+  const guestClientC = createClient(url, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const guestC = await guestClientC.auth.signInAnonymously();
+  if (!guestC.data.user) throw new Error("third guest leaderboard sign-in failed");
+  createdUserIds.push(guestC.data.user.id);
+
+  const pendingGuestRoom = await createRoom(statsOwner.client, "Integration Guest Stats Pending");
+  expectOk(
+    await admin.rpc("join_room_as_user", {
+      p_room_id: pendingGuestRoom.id,
+      p_user_id: guestC.data.user.id,
+      p_is_guest: true,
+      p_guest_name: "Never Finished",
+      p_guest_avatar: null,
+    }),
+    "guest joins without completing a session",
+  );
+  const { data: pendingGuestRow } = await admin
+    .from("v_leaderboard_stats")
+    .select("*")
+    .eq("user_id", guestC.data.user.id)
+    .maybeSingle();
+  check(!pendingGuestRow, "a guest with no completed session is not ranked");
+
+  const { data: ownerLeaderboardRow } = await admin
+    .from("v_leaderboard_stats")
+    .select("*")
+    .eq("user_id", statsOwner.id)
+    .maybeSingle();
+  check(ownerLeaderboardRow?.is_guest === false, "registered players remain non-guest");
+
   console.log(`\n${failures === 0 ? "All integration checks passed." : `${failures} check(s) failed.`}\n`);
   if (failures > 0) process.exitCode = 1;
 }

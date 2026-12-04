@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Crown, Sparkles, Trophy, Users } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
@@ -7,22 +8,42 @@ import { PlayerAvatar } from "@/components/player-avatar";
 import { Balance } from "@/components/balance";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { requireProfile } from "@/lib/auth";
-import { getLeaderboard } from "@/lib/data/stats";
+import { requireUser } from "@/lib/auth";
+import { getLeaderboard, type LeaderboardEntry } from "@/lib/data/stats";
 import { formatCents } from "@/lib/finance/money";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Leaderboard" };
+
+function LeaderboardEntryShell({
+  entry,
+  className,
+  children,
+}: {
+  entry: LeaderboardEntry;
+  className?: string;
+  children: ReactNode;
+}) {
+  if (entry.isGuest) {
+    return <div className={className}>{children}</div>;
+  }
+  return (
+    <Link href={`/profile/${entry.userId}`} className={className}>
+      {children}
+    </Link>
+  );
+}
 
 export default async function LeaderboardPage({
   searchParams,
 }: {
   searchParams: Promise<{ scope?: string }>;
 }) {
-  const { profile } = await requireProfile("/leaderboard");
+  const { user, profile } = await requireUser("/leaderboard");
   const params = await searchParams;
-  const scope = params.scope === "friends" ? "friends" : "global";
-  const entries = await getLeaderboard(profile.id, scope);
+  const scope = profile && params.scope === "friends" ? "friends" : "global";
+  const viewerId = profile?.id ?? user.id;
+  const entries = await getLeaderboard(viewerId, scope);
 
   const podium = entries.slice(0, 3);
 
@@ -31,29 +52,35 @@ export default async function LeaderboardPage({
       <PageHeader
         eyebrow="Leaderboard"
         title={scope === "friends" ? "Among friends" : "Global standings"}
-        description="Ranked by lifetime net profit — never by gross winnings. Only completed sessions count."
+        description={
+          profile
+            ? "Ranked by lifetime net profit — never by gross winnings. Only completed sessions count."
+            : "Ranked by lifetime net profit. Guest totals follow your anonymous session and latest completed-game name."
+        }
         action={
-          <div className="flex rounded-xl border border-border bg-[#0e1014] p-1">
-            {(
-              [
-                ["global", "Global"],
-                ["friends", "Friends"],
-              ] as const
-            ).map(([value, label]) => (
-              <Link
-                key={value}
-                href={`/leaderboard?scope=${value}`}
-                className={cn(
-                  "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
-                  scope === value
-                    ? "bg-white/[0.08] text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {label}
-              </Link>
-            ))}
-          </div>
+          profile ? (
+            <div className="flex rounded-xl border border-border bg-[#0e1014] p-1">
+              {(
+                [
+                  ["global", "Global"],
+                  ["friends", "Friends"],
+                ] as const
+              ).map(([value, label]) => (
+                <Link
+                  key={value}
+                  href={`/leaderboard?scope=${value}`}
+                  className={cn(
+                    "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                    scope === value
+                      ? "bg-white/[0.08] text-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {label}
+                </Link>
+              ))}
+            </div>
+          ) : undefined
         }
       />
 
@@ -83,9 +110,9 @@ export default async function LeaderboardPage({
               {podium.map((entry) => {
                 const isFirst = entry.rank === 1;
                 return (
-                  <Link
+                  <LeaderboardEntryShell
                     key={entry.userId}
-                    href={`/profile/${entry.userId}`}
+                    entry={entry}
                     className={cn(
                       "relative overflow-hidden rounded-2xl border p-4 text-center transition-transform hover:-translate-y-0.5",
                       isFirst
@@ -131,14 +158,21 @@ export default async function LeaderboardPage({
                         {entry.rank}
                       </span>
                     </div>
-                    <p className="mt-3 truncate text-sm font-bold">{entry.displayName}</p>
+                    <div className="mt-3 flex items-center justify-center gap-1.5">
+                      <p className="truncate text-sm font-bold">{entry.displayName}</p>
+                      {entry.isGuest ? (
+                        <Badge variant="secondary" className="h-4 px-1.5 text-[8px]">
+                          Guest
+                        </Badge>
+                      ) : null}
+                    </div>
                     <p className="mt-0.5 text-[10px] text-muted-foreground">
                       {entry.sessionsPlayed} sessions · {Math.round(entry.winRate * 100)}% win rate
                     </p>
                     <div className="mt-2">
                       <Balance cents={entry.netCents} size="lg" />
                     </div>
-                  </Link>
+                  </LeaderboardEntryShell>
                 );
               })}
             </div>
@@ -164,12 +198,12 @@ export default async function LeaderboardPage({
 
             <div className="divide-y divide-border/50">
               {entries.map((entry) => (
-                <Link
+                <LeaderboardEntryShell
                   key={entry.userId}
-                  href={`/profile/${entry.userId}`}
+                  entry={entry}
                   className={cn(
                     "grid grid-cols-[34px_1fr_auto] items-center gap-2 px-4 py-3 transition-colors hover:bg-white/[0.025] sm:grid-cols-[42px_1fr_80px_100px_100px_120px_80px] sm:px-5",
-                    entry.userId === profile.id && "bg-primary/[0.035]",
+                    entry.userId === viewerId && "bg-primary/[0.035]",
                   )}
                 >
                   <span
@@ -191,7 +225,12 @@ export default async function LeaderboardPage({
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5">
                         <span className="truncate text-[13px] font-semibold">{entry.displayName}</span>
-                        {entry.userId === profile.id ? (
+                        {entry.isGuest ? (
+                          <Badge variant="secondary" className="h-4 px-1.5 text-[8px]">
+                            Guest
+                          </Badge>
+                        ) : null}
+                        {entry.userId === viewerId ? (
                           <Badge variant="secondary" className="h-4 px-1.5 text-[8px]">
                             you
                           </Badge>
@@ -217,13 +256,14 @@ export default async function LeaderboardPage({
                   <span className="hidden text-right text-xs text-muted-foreground sm:block">
                     {entry.sessionsPlayed > 0 ? `${Math.round(entry.winRate * 100)}%` : "—"}
                   </span>
-                </Link>
+                </LeaderboardEntryShell>
               ))}
             </div>
           </div>
 
           <p className="text-center text-[10px] text-muted-foreground">
-            Lifetime totals across completed sessions. Guests are never ranked.
+            Lifetime totals across completed sessions. Guest rows follow the anonymous session and
+            latest completed-game name; a new guest session creates a separate entry.
           </p>
         </>
       )}

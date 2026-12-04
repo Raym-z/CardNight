@@ -42,7 +42,8 @@ async function ensureProfile(user: User): Promise<Profile | null> {
 
 /**
  * Reads the current identity. Anonymous Supabase users are guests: they never
- * get a profile row and therefore never enter lifetime statistics.
+ * get a profile row, but their completed results are still aggregated into the
+ * leaderboard by anonymous auth user id.
  */
 export const getAuthContext = cache(async (): Promise<AuthContext> => {
   const supabase = await createSupabaseServerClient();

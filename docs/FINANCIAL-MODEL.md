@@ -241,6 +241,7 @@ pending ──(sender marks paid)──> paid ──(receiver confirms)──> c
 | Dealer and limits persist into the next round | integration suite |
 | Finalization is idempotent and writes once | integration suite |
 | Realtime round-entry updates | integration suite |
+| Guest leaderboard aggregation | integration suite (same guest across rooms, latest completed name, separate new guest identity) |
 | Decimal currency amounts | `money.test.ts` + settlement cents |
 | Negative / zero transaction attempts | money + `computeBalances` |
 | Duplicate submissions | integration suite (idempotency replay, single row) |

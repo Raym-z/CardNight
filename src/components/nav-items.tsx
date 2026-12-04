@@ -31,7 +31,12 @@ export function isNavItemActive(pathname: string, href: string) {
 
 export function NavList({ pathname, guest }: { pathname: string; guest: boolean }) {
   const items = guest
-    ? NAV_ITEMS.filter((item) => item.href === "/dashboard" || item.href === "/rooms")
+    ? NAV_ITEMS.filter(
+        (item) =>
+          item.href === "/dashboard" ||
+          item.href === "/rooms" ||
+          item.href === "/leaderboard",
+      )
     : NAV_ITEMS;
 
   return (
@@ -69,7 +74,12 @@ export function NavList({ pathname, guest }: { pathname: string; guest: boolean 
 
 export function MobileNav({ pathname, guest }: { pathname: string; guest: boolean }) {
   const items = guest
-    ? MOBILE_NAV_ITEMS.filter((item) => item.href === "/dashboard" || item.href === "/rooms")
+    ? MOBILE_NAV_ITEMS.filter(
+        (item) =>
+          item.href === "/dashboard" ||
+          item.href === "/rooms" ||
+          item.href === "/leaderboard",
+      )
     : MOBILE_NAV_ITEMS;
 
   return (

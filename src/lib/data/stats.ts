@@ -29,9 +29,16 @@ export const EMPTY_STATS: ProfileStats = {
   winRate: 0,
 };
 
-type StatRow = Database["public"]["Views"]["v_profile_stats"]["Row"];
+type StatsSource = {
+  sessions_played: number | null;
+  wins: number | null;
+  total_winnings_cents: number | null;
+  total_losses_cents: number | null;
+  net_cents: number | null;
+  losses: number | null;
+};
 
-function toStats(row: StatRow | null | undefined): ProfileStats {
+function toStats(row: StatsSource | null | undefined): ProfileStats {
   if (!row) return EMPTY_STATS;
   const sessionsPlayed = Number(row.sessions_played ?? 0);
   const wins = Number(row.wins ?? 0);
@@ -57,6 +64,7 @@ export type LeaderboardEntry = ProfileStats & {
   userId: string;
   displayName: string;
   avatarUrl: string | null;
+  isGuest: boolean;
 };
 
 export async function getLeaderboard(
@@ -65,16 +73,20 @@ export async function getLeaderboard(
 ): Promise<LeaderboardEntry[]> {
   const admin = createAdminClient();
   const [{ data: rows }, { data: friendships }] = await Promise.all([
-    admin.from("v_profile_stats").select("*"),
+    admin.from("v_leaderboard_stats").select("*"),
     scope === "friends"
       ? admin.from("friendships").select("friend_id").eq("user_id", viewerId)
       : Promise.resolve({ data: [] as { friend_id: string }[] }),
   ]);
 
   const friendIds = new Set((friendships ?? []).map((friendship) => friendship.friend_id));
-  const filtered = (rows ?? []).filter(
-    (row) => scope === "global" || friendIds.has(row.user_id) || row.user_id === viewerId,
-  );
+  type LeaderboardRow = Database["public"]["Views"]["v_leaderboard_stats"]["Row"];
+  type IdentifiedRow = LeaderboardRow & { user_id: string };
+  const filtered = (rows ?? []).filter((row): row is IdentifiedRow => {
+    if (!row.user_id) return false;
+    if (scope === "global") return true;
+    return !row.is_guest && (friendIds.has(row.user_id) || row.user_id === viewerId);
+  });
 
   return filtered
     .map((row) => {
@@ -83,8 +95,9 @@ export async function getLeaderboard(
         ...stats,
         rank: 0,
         userId: row.user_id,
-        displayName: row.display_name,
+        displayName: row.display_name ?? "Guest",
         avatarUrl: row.avatar_url,
+        isGuest: Boolean(row.is_guest),
       };
     })
     .sort(

@@ -27,9 +27,9 @@ This deliberately avoids duplicating financial logic in the browser. A malicious
 ### Guests
 
 - Guests are Supabase **anonymous** users: an auth session with no email, password, or profile row.
-- They never receive a `profiles` row, so they cannot appear in leaderboards or lifetime stats.
+- They never receive a `profiles` row. Their completed sessions still aggregate into `v_leaderboard_stats`, keyed by the anonymous auth user UUID, using their latest completed-game name and avatar.
 - Their room identity is a `room_participants` row with `is_guest = true` and the anonymous user's UUID. This gives RLS and Realtime a real `auth.uid()` to authorize, without creating a permanent account.
-- Identity survives refreshes through Supabase's auth cookie.
+- Identity survives refreshes through Supabase's auth cookie. Clearing it or using another browser creates a new leaderboard identity; there is no automatic merge.
 - Display names come from `GUEST_ADJECTIVES × GUEST_NOUNS` (4,096 combinations), with collision retries inside `join_room_as_user`. Avatars are deterministic DiceBear SVGs seeded by the name.
 - A unique partial index `(room_id, lower(display_name)) where removed_at is null` guarantees uniqueness inside the room.
 
@@ -40,6 +40,7 @@ The model is intentionally not auto-claiming:
 - `room_participants.claimed_by` and `claimed_at` are reserved.
 - Registering while anonymous signs the anonymous session out before `signUp`, so the new permanent account gets a new `auth.uid()`.
 - Historical `session_participants` still point to the old guest participant rows.
+- The old anonymous leaderboard identity and the new registered profile remain separate.
 - A future claim flow can set `claimed_by` on selected guest participants and optionally backfill a profile link, without merging identities implicitly.
 
 ### Authorization resolution
@@ -176,8 +177,17 @@ Changing a dealer never touches `game_transactions` or balances. It is blocked o
 
 ## 9. Statistics & leaderboards
 
-`v_profile_stats` aggregates **completed** sessions only, joining
-`session_participants.final_balance_cents` to permanent `room_participants` rows.
+`v_profile_stats` aggregates **completed** sessions only for registered profiles,
+joining `session_participants.final_balance_cents` to permanent
+`room_participants` rows. It is used by profile pages and friends.
+
+`v_leaderboard_stats` combines:
+
+- registered profiles (`is_guest = false`) using the profile name/avatar;
+- anonymous guest identities (`is_guest = true`) keyed by auth user ID, using
+  the name/avatar from their most recent completed session.
+
+For both:
 
 - total winnings = sum of positive finals
 - total losses = absolute sum of negative finals
@@ -185,7 +195,10 @@ Changing a dealer never touches `game_transactions` or balances. It is blocked o
 - wins = sessions with positive final
 - win rate = wins / sessions
 
-Guests are excluded (`is_guest = false` and `user_id is not null`). Leaderboard rank is net descending, then gross winnings, then name. Gross winnings alone is never the ranking key.
+Guests with no completed session are excluded. Guests cannot appear in the
+Friends scope because friendships are profile-based. Leaderboard rank is net
+descending, then gross winnings, then name. Gross winnings alone is never the
+ranking key.
 
 ## 10. Tradeoffs & extension points
 
