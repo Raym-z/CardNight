@@ -284,6 +284,9 @@ export function InBetweenGameBoard({
     (seat) => seat.sessionParticipantId === currentTurnParticipantId,
   ) ?? null;
   const viewerSeat = seats.find((seat) => seat.sessionParticipantId === viewerSeatId) ?? null;
+  const canSkipCurrent =
+    Boolean(currentSeat) &&
+    (isOwner || viewerSeat?.sessionParticipantId === currentSeat?.sessionParticipantId);
   const eligibleSeats = seats.filter((seat) => seat.wantsNextPot);
   const shareRecipients = currentSeats;
   const potCents = activePot?.potCents ?? 0;
@@ -519,6 +522,17 @@ export function InBetweenGameBoard({
                   </p>
                   <p className="truncate text-sm font-bold">{currentSeat.displayName}</p>
                 </div>
+                {canSkipCurrent ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="ml-auto shrink-0"
+                    disabled={disabled}
+                    onClick={skipCurrentTurn}
+                  >
+                    <SkipForward className="size-3.5" /> Skip
+                  </Button>
+                ) : null}
               </div>
             ) : (
               <div className="mt-5 rounded-xl border border-dashed border-border px-3.5 py-3 text-xs text-muted-foreground">
@@ -578,16 +592,6 @@ export function InBetweenGameBoard({
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {viewerSeat.sessionParticipantId === currentTurnParticipantId ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={disabled}
-                      onClick={skipCurrentTurn}
-                    >
-                      <SkipForward className="size-3.5" /> Skip my turn
-                    </Button>
-                  ) : null}
                   <Button
                     variant={viewerSeat.wantsNextPot ? "outline" : "secondary"}
                     size="sm"
