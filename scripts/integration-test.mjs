@@ -1653,6 +1653,16 @@ async function main() {
   const ibSecondPot = potsAfterAllIn.find((pot) => pot.pot_number === 2);
   check(Number(ibSecondPot.pot_cents) === 2000, "new pot skips the sitting-out player");
 
+  const { data: configAfterAllIn } = await admin
+    .from("in_between_sessions")
+    .select("current_turn_participant_id")
+    .eq("session_id", ibSessionId)
+    .single();
+  check(
+    configAfterAllIn.current_turn_participant_id === ibThirdSeat.session_participant_id,
+    "all-in winner passes the turn to the next active player",
+  );
+
   const { data: seatsAfterAllIn } = await admin
     .from("v_in_between_player_balances")
     .select("*")
