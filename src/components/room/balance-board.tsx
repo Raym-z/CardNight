@@ -45,6 +45,15 @@ export function BalanceBoard({
         {sorted.map((standing, index) => {
           const isViewer = standing.sessionParticipantId === viewerSessionParticipantId;
           const isDealer = standing.sessionParticipantId === dealerSessionParticipantId;
+          const details: string[] = [];
+          if (isDealer) details.push("Dealing this round");
+          else if (standing.isGuest) details.push("Guest player");
+          if (showBuyIn && standing.startingBalanceCents > 0) {
+            details.push(
+              `${formatCents(standing.startingBalanceCents, currencySymbol)} stack`,
+            );
+          }
+          const description = details.join(" · ");
           return (
             <div
               key={standing.sessionParticipantId}
@@ -81,12 +90,9 @@ export function BalanceBoard({
                     </span>
                   ) : null}
                 </p>
-                <p className="text-[10px] text-muted-foreground">
-                  {isDealer ? "Dealing this round" : standing.isGuest ? "Guest player" : "Registered player"}
-                  {showBuyIn && standing.startingBalanceCents > 0
-                    ? ` · ${formatCents(standing.startingBalanceCents, currencySymbol)} stack`
-                    : ""}
-                </p>
+                {description ? (
+                  <p className="text-[10px] text-muted-foreground">{description}</p>
+                ) : null}
               </div>
               <Balance
                 cents={standing.balanceCents}

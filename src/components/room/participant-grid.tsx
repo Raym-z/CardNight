@@ -63,13 +63,9 @@ export function ParticipantGrid({
                 <span className="text-[9px] font-bold uppercase tracking-wide text-primary">you</span>
               ) : null}
             </p>
-            <p className="text-[10px] text-muted-foreground">
-              {participant.role === "owner"
-                ? "Host"
-                : participant.isGuest
-                  ? "Guest player"
-                  : "Registered player"}
-            </p>
+            {participant.isGuest ? (
+              <p className="text-[10px] text-muted-foreground">Guest player</p>
+            ) : null}
           </div>
           {participant.role === "owner" ? (
             <Badge variant="gold" className="gap-1 border-gold/25 px-2 text-[9px]">
