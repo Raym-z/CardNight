@@ -139,3 +139,39 @@ export function turnActionLabel(action: InBetweenTurnAction): string {
       return "Skipped turn";
   }
 }
+
+const IDR_BET_PRESETS_CENTS = [100_000, 500_000, 1_000_000, 5_000_000, 10_000_000] as const;
+const DEFAULT_BET_PRESETS_CENTS = [100, 500, 1_000, 5_000, 10_000] as const;
+
+/**
+ * Fixed quick-bet values for the room currency. These are intentionally not
+ * configurable per room; pot-relative buttons cover the dynamic cases.
+ */
+export function quickBetPresetsCents(currencySymbol: string): number[] {
+  return currencySymbol === "IDR"
+    ? [...IDR_BET_PRESETS_CENTS]
+    : [...DEFAULT_BET_PRESETS_CENTS];
+}
+
+/** Adds a quick-bet value to the current amount, refusing to exceed the pot. */
+export function addBetCents(
+  currentCents: number | null,
+  addCents: number,
+  potCents: number,
+): number | null {
+  if (!Number.isSafeInteger(addCents) || addCents <= 0) return null;
+  if (!Number.isSafeInteger(potCents) || potCents <= 0) return null;
+  const current = currentCents ?? 0;
+  if (!Number.isSafeInteger(current) || current < 0) return null;
+  const next = current + addCents;
+  if (next > potCents) return null;
+  return next;
+}
+
+/** Whole-cent pot fraction, rounded down. */
+export function potFractionCents(potCents: number, denominator: 2 | 4): number {
+  assertCents(potCents);
+  if (potCents < 0) throw new MoneyError("Pot cannot be negative");
+  return Math.floor(potCents / denominator);
+}
+

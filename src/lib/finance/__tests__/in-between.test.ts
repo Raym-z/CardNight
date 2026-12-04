@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  addBetCents,
   computeInBetweenFinalBalances,
   computePotCents,
   computePlayerNetCents,
+  potFractionCents,
+  quickBetPresetsCents,
   splitPotEquallyCents,
   validateInBetweenBetCents,
   type InBetweenLedgerEntry,
@@ -117,5 +120,31 @@ describe("In-Between bet validation", () => {
   it("rejects non-positive bets", () => {
     expect(validateInBetweenBetCents(0, 1000)).toBe("Bet must be greater than zero");
     expect(validateInBetweenBetCents(-1, 1000)).toBe("Bet must be greater than zero");
+  });
+});
+
+describe("In-Between quick bets", () => {
+  it("uses IDR quick-bet presets", () => {
+    expect(quickBetPresetsCents("IDR")).toEqual([
+      100_000, 500_000, 1_000_000, 5_000_000, 10_000_000,
+    ]);
+  });
+
+  it("uses the default quick-bet presets for other currencies", () => {
+    expect(quickBetPresetsCents("USD")).toEqual([100, 500, 1_000, 5_000, 10_000]);
+    expect(quickBetPresetsCents("EUR")).toEqual([100, 500, 1_000, 5_000, 10_000]);
+  });
+
+  it("adds chips cumulatively without exceeding the pot", () => {
+    expect(addBetCents(null, 500_000, 10_000_000)).toBe(500_000);
+    expect(addBetCents(500_000, 100_000, 10_000_000)).toBe(600_000);
+    expect(addBetCents(9_900_000, 100_000, 10_000_000)).toBe(10_000_000);
+    expect(addBetCents(9_950_000, 100_000, 10_000_000)).toBeNull();
+  });
+
+  it("computes half and quarter pot values", () => {
+    expect(potFractionCents(10_000_000, 2)).toBe(5_000_000);
+    expect(potFractionCents(10_000_000, 4)).toBe(2_500_000);
+    expect(potFractionCents(999, 2)).toBe(499);
   });
 });

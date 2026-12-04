@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowDown,
@@ -17,7 +17,6 @@ import {
   Square,
   ThumbsDown,
   ThumbsUp,
-  Trophy,
   Undo2,
   UserCheck,
   Wallet,
@@ -57,8 +56,13 @@ import type {
   InBetweenSeatView,
   InBetweenTurnView,
 } from "@/lib/data/in-between";
-import { splitPotEquallyCents } from "@/lib/finance/in-between";
-import { formatCents, formatSignedCents } from "@/lib/finance/money";
+import {
+  addBetCents,
+  potFractionCents,
+  quickBetPresetsCents,
+  splitPotEquallyCents,
+} from "@/lib/finance/in-between";
+import { formatCents, formatSignedCents, parseAmountToCents } from "@/lib/finance/money";
 import { cn } from "@/lib/utils";
 
 type BetOutcome = "win" | "lose";
@@ -69,6 +73,167 @@ function amountToInput(cents: number): string {
 
 function idempotencyKey(): string {
   return globalThis.crypto.randomUUID();
+}
+
+function BetComposer({
+  potCents,
+  currencySymbol,
+  betInput,
+  onBetInputChange,
+  onAddPreset,
+  onSetFraction,
+  onAllIn,
+  onClear,
+  onWin,
+  onLose,
+  disabled,
+  pending,
+  large = false,
+}: {
+  potCents: number;
+  currencySymbol: string;
+  betInput: string;
+  onBetInputChange: (value: string) => void;
+  onAddPreset: (amountCents: number) => void;
+  onSetFraction: (denominator: 2 | 4) => void;
+  onAllIn: () => void;
+  onClear: () => void;
+  onWin: () => void;
+  onLose: () => void;
+  disabled: boolean;
+  pending: boolean;
+  large?: boolean;
+}) {
+  const presets = quickBetPresetsCents(currencySymbol);
+  const trimmed = betInput.trim();
+  const parsed = trimmed === "" ? null : parseAmountToCents(trimmed);
+  const current = parsed ?? 0;
+  const invalidInput = trimmed !== "" && parsed === null;
+  const overPot = parsed !== null && parsed > potCents;
+  const canSubmit = !disabled && parsed !== null && parsed > 0 && parsed <= potCents;
+  const halfPot = potFractionCents(potCents, 2);
+  const quarterPot = potFractionCents(potCents, 4);
+
+  return (
+    <div className={cn("space-y-3", large && "w-full max-w-lg")}>
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+            Bet amount
+          </span>
+          <span className="text-[10px] text-muted-foreground">
+            Max {formatCents(potCents, currencySymbol)}
+          </span>
+        </div>
+        <Input
+          inputMode="decimal"
+          value={betInput}
+          onChange={(event) => onBetInputChange(event.target.value)}
+          placeholder="0"
+          className={cn("numeral text-lg font-bold", large && "h-14 text-2xl")}
+          disabled={disabled}
+        />
+        {invalidInput || overPot ? (
+          <p className="text-[11px] font-semibold text-danger">
+            {overPot ? "Bet cannot exceed the pot." : "Enter a valid amount."}
+          </p>
+        ) : null}
+      </div>
+
+      <div>
+        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+          Pot
+        </p>
+        <div className="grid grid-cols-3 gap-1.5">
+          <Button
+            type="button"
+            size={large ? "lg" : "sm"}
+            variant="secondary"
+            disabled={disabled || potCents <= 0}
+            onClick={onAllIn}
+          >
+            ALL IN
+          </Button>
+          <Button
+            type="button"
+            size={large ? "lg" : "sm"}
+            variant="outline"
+            disabled={disabled || halfPot <= 0}
+            onClick={() => onSetFraction(2)}
+          >
+            1/2
+          </Button>
+          <Button
+            type="button"
+            size={large ? "lg" : "sm"}
+            variant="outline"
+            disabled={disabled || quarterPot <= 0}
+            onClick={() => onSetFraction(4)}
+          >
+            1/4
+          </Button>
+        </div>
+      </div>
+
+      <div>
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+            Add chips
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-6 px-2 text-[10px]"
+            disabled={disabled || trimmed === ""}
+            onClick={onClear}
+          >
+            <RotateCcw className="size-3" /> Clear
+          </Button>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {presets.map((preset) => {
+            const chipDisabled =
+              disabled || potCents <= 0 || addBetCents(current, preset, potCents) === null;
+            return (
+              <Button
+                key={preset}
+                type="button"
+                size={large ? "default" : "sm"}
+                variant="outline"
+                className={cn(!large && "h-8 px-2.5 text-[11px]")}
+                disabled={chipDisabled}
+                onClick={() => onAddPreset(preset)}
+              >
+                {formatCents(preset, currencySymbol)}
+              </Button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <Button
+          type="button"
+          size={large ? "lg" : "default"}
+          disabled={!canSubmit}
+          onClick={onWin}
+        >
+          {pending ? <Loader2 className="size-4 animate-spin" /> : <ThumbsUp className="size-4" />}
+          Win
+        </Button>
+        <Button
+          type="button"
+          size={large ? "lg" : "default"}
+          variant="secondary"
+          disabled={!canSubmit}
+          onClick={onLose}
+        >
+          <ThumbsDown className="size-4" /> Lose
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 export function InBetweenGameBoard({
@@ -97,8 +262,7 @@ export function InBetweenGameBoard({
   const [pending, setPending] = useState(false);
   const [tableMode, setTableMode] = useState(false);
 
-  const [bet, setBet] = useState<{ seat: InBetweenSeatView; outcome: BetOutcome } | null>(null);
-  const [betAmount, setBetAmount] = useState("");
+  const [betInput, setBetInput] = useState("");
   const [collectOpen, setCollectOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
@@ -134,47 +298,81 @@ export function InBetweenGameBoard({
     shareRecipients.map((seat) => seat.sessionParticipantId),
   );
 
-  async function run(action: () => Promise<{ ok: boolean; error?: string }>, success: string) {
+  useEffect(() => {
+    setBetInput("");
+  }, [currentTurnParticipantId, activePot?.id]);
+
+  async function run(
+    action: () => Promise<{ ok: boolean; error?: string }>,
+    success: string,
+  ): Promise<boolean> {
     if (!canMutate) {
       toast.error("Reconnect before changing money");
-      return;
+      return false;
     }
     setPending(true);
     try {
       const result = await action();
       if (!result.ok) {
         toast.error(result.error ?? "Something went wrong");
-        return;
+        return false;
       }
       toast.success(success);
       router.refresh();
+      return true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Something went wrong");
+      return false;
     } finally {
       setPending(false);
     }
   }
 
-  function openBet(seat: InBetweenSeatView, outcome: BetOutcome) {
-    setBet({ seat, outcome });
-    setBetAmount(amountToInput(Math.min(refillCents, potCents)));
+  function addPreset(amountCents: number) {
+    const current = parseAmountToCents(betInput) ?? 0;
+    const next = addBetCents(current, amountCents, potCents);
+    if (next === null) {
+      toast.error("Bet cannot exceed the pot");
+      return;
+    }
+    setBetInput(amountToInput(next));
   }
 
-  async function submitBet() {
-    if (!bet) return;
-    const key = idempotencyKey();
-    await run(
+  function setPotFraction(denominator: 2 | 4) {
+    const amount = potFractionCents(potCents, denominator);
+    if (amount <= 0) return;
+    setBetInput(amountToInput(amount));
+  }
+
+  function setAllIn() {
+    if (potCents <= 0) return;
+    setBetInput(amountToInput(potCents));
+  }
+
+  async function recordBet(outcome: BetOutcome) {
+    if (!currentSeat) return;
+    const amount = betInput.trim() === "" ? null : parseAmountToCents(betInput);
+    if (amount === null || amount <= 0) {
+      toast.error("Enter a valid bet amount");
+      return;
+    }
+    if (amount > potCents) {
+      toast.error("Bet cannot exceed the pot");
+      return;
+    }
+
+    const ok = await run(
       () =>
         recordInBetweenBetAction({
           sessionId,
-          participantId: bet.seat.sessionParticipantId,
-          amount: betAmount,
-          outcome: bet.outcome,
-          idempotencyKey: key,
+          participantId: currentSeat.sessionParticipantId,
+          amount: betInput,
+          outcome,
+          idempotencyKey: idempotencyKey(),
         }),
-      bet.outcome === "win" ? "Win recorded" : "Loss recorded",
+      outcome === "win" ? "Win recorded" : "Loss recorded",
     );
-    setBet(null);
+    if (ok) setBetInput("");
   }
 
   async function skipCurrentTurn() {
@@ -276,17 +474,11 @@ export function InBetweenGameBoard({
     setAdjustNote("");
   }
 
-  const quickAmounts = [
-    refillCents,
-    refillCents * 2,
-    Math.max(1, Math.floor(potCents / 2)),
-    potCents,
-  ].filter((value, index, all) => value > 0 && value <= potCents && all.indexOf(value) === index);
-
   return (
     <>
       <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
-        <section className="overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-b from-primary/[0.08] to-card">
+        <div className="space-y-4">
+          <section className="overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-b from-primary/[0.08] to-card">
           <div className="p-5 sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -327,23 +519,6 @@ export function InBetweenGameBoard({
                   </p>
                   <p className="truncate text-sm font-bold">{currentSeat.displayName}</p>
                 </div>
-                <span className="text-right">
-                  <span className="block text-[9px] uppercase tracking-wider text-muted-foreground">
-                    net
-                  </span>
-                  <span
-                    className={cn(
-                      "numeral text-sm font-bold",
-                      currentSeat.netCents > 0
-                        ? "text-success"
-                        : currentSeat.netCents < 0
-                          ? "text-danger"
-                          : "text-muted-foreground",
-                    )}
-                  >
-                    {formatSignedCents(currentSeat.netCents, currencySymbol)}
-                  </span>
-                </span>
               </div>
             ) : (
               <div className="mt-5 rounded-xl border border-dashed border-border px-3.5 py-3 text-xs text-muted-foreground">
@@ -351,36 +526,24 @@ export function InBetweenGameBoard({
               </div>
             )}
 
-            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <Button
-                variant="secondary"
-                disabled={disabled || !isOwner || !canCollect}
-                onClick={() => setCollectOpen(true)}
-              >
-                <RotateCcw className="size-4" /> New pot
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={disabled || !isOwner || !canShare}
-                onClick={() => setShareOpen(true)}
-              >
-                <Share2 className="size-4" /> Share
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={disabled || !isOwner || !canEnd}
-                onClick={() => setEndOpen(true)}
-              >
-                <Square className="size-4" /> End
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={disabled || !isOwner || !activePot}
-                onClick={() => setAdjustOpen(true)}
-              >
-                <Wallet className="size-4" /> Adjust
-              </Button>
-            </div>
+            {isOwner && currentSeat ? (
+              <div className="mt-4 rounded-xl border border-border/70 bg-white/[0.015] p-3.5">
+                <BetComposer
+                  potCents={potCents}
+                  currencySymbol={currencySymbol}
+                  betInput={betInput}
+                  onBetInputChange={setBetInput}
+                  onAddPreset={addPreset}
+                  onSetFraction={setPotFraction}
+                  onAllIn={setAllIn}
+                  onClear={() => setBetInput("")}
+                  onWin={() => recordBet("win")}
+                  onLose={() => recordBet("lose")}
+                  disabled={disabled}
+                  pending={pending}
+                />
+              </div>
+            ) : null}
 
             {!isOwner ? (
               <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
@@ -446,6 +609,58 @@ export function InBetweenGameBoard({
             </div>
           ) : null}
         </section>
+
+          {isOwner ? (
+            <section className="rounded-2xl border border-border/80 bg-card p-4">
+              <div className="mb-3">
+                <h2 className="text-sm font-bold">Host controls</h2>
+                <p className="text-[11px] text-muted-foreground">
+                  Pot management and corrections.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant="secondary"
+                  disabled={disabled || !canCollect}
+                  onClick={() => setCollectOpen(true)}
+                >
+                  <RotateCcw className="size-4" /> New pot
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={disabled || !canShare}
+                  onClick={() => setShareOpen(true)}
+                >
+                  <Share2 className="size-4" /> Share
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={disabled || !canEnd}
+                  onClick={() => setEndOpen(true)}
+                >
+                  <Square className="size-4" /> End
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={disabled || !activePot}
+                  onClick={() => setAdjustOpen(true)}
+                >
+                  <Wallet className="size-4" /> Adjust
+                </Button>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2 border-t border-border/60 pt-3">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={disabled || !activePot}
+                  onClick={() => run(() => undoLastInBetweenTurnAction(sessionId), "Last turn undone")}
+                >
+                  <Undo2 className="size-3.5" /> Undo last
+                </Button>
+              </div>
+            </section>
+          ) : null}
+        </div>
 
         <section className="rounded-2xl border border-border/80 bg-card p-4">
           <div className="mb-3 flex items-center justify-between">
@@ -542,24 +757,6 @@ export function InBetweenGameBoard({
                     <div className="mt-2 flex flex-wrap gap-1.5 pl-6">
                       {isOwner ? (
                         <>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            className="h-7 px-2 text-[11px]"
-                            disabled={disabled || potCents <= 0}
-                            onClick={() => openBet(seat, "win")}
-                          >
-                            <ThumbsUp className="size-3" /> Win
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            className="h-7 px-2 text-[11px]"
-                            disabled={disabled || potCents <= 0}
-                            onClick={() => openBet(seat, "lose")}
-                          >
-                            <ThumbsDown className="size-3" /> Lose
-                          </Button>
                           {isCurrent ? (
                             <Button
                               size="sm"
@@ -629,89 +826,8 @@ export function InBetweenGameBoard({
               );
             })}
           </div>
-
-          {isOwner ? (
-            <div className="mt-3 flex flex-wrap gap-2 border-t border-border/60 pt-3">
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={disabled || !currentSeat}
-                onClick={skipCurrentTurn}
-              >
-                <SkipForward className="size-3.5" /> Skip current
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={disabled || !activePot}
-                onClick={() =>
-                  run(
-                    () => undoLastInBetweenTurnAction(sessionId),
-                    "Last turn undone",
-                  )
-                }
-              >
-                <Undo2 className="size-3.5" /> Undo last
-              </Button>
-            </div>
-          ) : null}
         </section>
       </div>
-
-      <Dialog open={Boolean(bet)} onOpenChange={(open) => (!open ? setBet(null) : null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {bet?.outcome === "win" ? "Record a win" : "Record a loss"}
-            </DialogTitle>
-            <DialogDescription>
-              {bet
-                ? `${bet.seat.displayName} ${bet.outcome === "win" ? "takes from" : "pays into"} the pot. Pot: ${formatCents(potCents, currencySymbol)}.`
-                : null}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="bet-amount">Bet amount</Label>
-              <Input
-                id="bet-amount"
-                inputMode="decimal"
-                value={betAmount}
-                onChange={(event) => setBetAmount(event.target.value)}
-                placeholder="0"
-                autoFocus
-              />
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {quickAmounts.map((amount) => (
-                  <Button
-                    key={amount}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-7 px-2 text-[11px]"
-                    onClick={() => setBetAmount(amountToInput(amount))}
-                  >
-                    {amount === potCents ? "POT" : formatCents(amount, currencySymbol)}
-                  </Button>
-                ))}
-              </div>
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              Maximum is the current pot. An all-in win empties the pot and automatically collects the
-              next one.
-            </p>
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setBet(null)} disabled={pending}>
-              Cancel
-            </Button>
-            <Button onClick={submitBet} disabled={pending || !betAmount}>
-              {pending ? <Loader2 className="size-4 animate-spin" /> : <Trophy className="size-4" />}
-              Record {bet?.outcome}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={collectOpen} onOpenChange={setCollectOpen}>
         <DialogContent>
@@ -930,9 +1046,6 @@ export function InBetweenGameBoard({
                       Current turn
                     </p>
                     <p className="text-lg font-bold">{currentSeat.displayName}</p>
-                    <p className="numeral text-xs text-muted-foreground">
-                      {formatSignedCents(currentSeat.netCents, currencySymbol)} net
-                    </p>
                   </div>
                 </div>
               ) : null}
@@ -947,20 +1060,31 @@ export function InBetweenGameBoard({
               ) : null}
 
               {isOwner && currentSeat ? (
-                <div className="mt-8 grid w-full max-w-md grid-cols-3 gap-2">
-                  <Button size="lg" disabled={disabled || potCents <= 0} onClick={() => openBet(currentSeat, "win")}>
-                    <ThumbsUp className="size-4" /> Win
-                  </Button>
+                <div className="mt-8 w-full max-w-lg rounded-2xl border border-border/80 bg-card p-4 text-left">
+                  <BetComposer
+                    potCents={potCents}
+                    currencySymbol={currencySymbol}
+                    betInput={betInput}
+                    onBetInputChange={setBetInput}
+                    onAddPreset={addPreset}
+                    onSetFraction={setPotFraction}
+                    onAllIn={setAllIn}
+                    onClear={() => setBetInput("")}
+                    onWin={() => recordBet("win")}
+                    onLose={() => recordBet("lose")}
+                    disabled={disabled}
+                    pending={pending}
+                    large
+                  />
                   <Button
+                    type="button"
                     size="lg"
-                    variant="secondary"
-                    disabled={disabled || potCents <= 0}
-                    onClick={() => openBet(currentSeat, "lose")}
+                    variant="outline"
+                    className="mt-2 w-full"
+                    disabled={disabled}
+                    onClick={skipCurrentTurn}
                   >
-                    <ThumbsDown className="size-4" /> Lose
-                  </Button>
-                  <Button size="lg" variant="outline" disabled={disabled} onClick={skipCurrentTurn}>
-                    <SkipForward className="size-4" /> Skip
+                    <SkipForward className="size-4" /> Skip turn
                   </Button>
                 </div>
               ) : null}
