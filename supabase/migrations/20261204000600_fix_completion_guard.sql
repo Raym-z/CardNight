@@ -16,6 +16,13 @@ begin
       join public.round_player_entries e on e.round_id = gr.id
       where gr.session_id = new.id
         and gr.finalized_at is null
+        and gr.id = (
+          select latest.id
+          from public.game_rounds latest
+          where latest.session_id = new.id
+          order by latest.round_number desc
+          limit 1
+        )
         and e.status <> 'voided'
         and (
           e.result_type is not null
