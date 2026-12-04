@@ -100,7 +100,7 @@ begin
   with stats as (
     select * from public.v_leaderboard_stats
     where p_scope = 'global'
-      or user_id = auth.uid()
+      or v_leaderboard_stats.user_id = auth.uid()
       or exists (
         select 1 from public.friendships f
         where f.user_id = auth.uid() and f.friend_id = v_leaderboard_stats.user_id
