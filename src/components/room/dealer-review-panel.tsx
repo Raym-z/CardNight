@@ -310,7 +310,7 @@ export function DealerReviewPanel({
                       ) : null}
                       {entry.status === "voided" ? (
                         <p className="mt-1.5 text-[10px] text-danger">
-                          Excluded from the ledger by an explicit override.
+                          Skipped this round by the dealer.
                         </p>
                       ) : null}
                     </div>
@@ -380,7 +380,7 @@ export function DealerReviewPanel({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {pendingEntries.length === 0 ? (
+          {round.entries.length > 0 && pendingEntries.length === 0 ? (
             <Button
               className="flex-1 sm:flex-none"
               size="lg"
@@ -391,39 +391,39 @@ export function DealerReviewPanel({
               <ArrowRight className="size-4" />
             </Button>
           ) : (
-            <>
-              <Button className="flex-1 sm:flex-none" size="lg" disabled>
-                <Sparkles className="size-4" /> Next Round
-              </Button>
-              <Button
-                variant="outline"
-                size="lg"
-                onClick={() => openFinalize(true)}
-                disabled={!canMutate || pendingEntries.length === 0}
-              >
-                <ShieldAlert className="size-4" /> Override
-              </Button>
-            </>
+            <Button
+              className="flex-1 sm:flex-none"
+              size="lg"
+              onClick={verifyAll}
+              disabled={
+                !canMutate ||
+                pendingAction !== null ||
+                submittedCount === verifiedEntries.length
+              }
+            >
+              {pendingAction === "all" ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <CheckCheck className="size-4" />
+              )}
+              Verify all
+            </Button>
           )}
           <Button
             variant="outline"
             size="lg"
-            onClick={verifyAll}
-            disabled={!canMutate || pendingAction !== null || submittedCount === verifiedEntries.length}
+            onClick={() => openFinalize(true)}
+            disabled={!canMutate || pendingEntries.length === 0}
           >
-            {pendingAction === "all" ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <CheckCheck className="size-4" />
-            )}
-            Verify submitted
+            <ShieldAlert className="size-4" /> Force end round
           </Button>
         </div>
 
         {pendingEntries.length > 0 ? (
           <p className="text-[11px] leading-relaxed text-muted-foreground">
-            Waiting on {pendingEntries.map((entry) => entry.displayName).join(", ")}. Use Override
-            only when the table agrees to skip an entry; skipped players get no ledger transaction.
+            Waiting on {pendingEntries.map((entry) => entry.displayName).join(", ")}. Use Force
+            end round only when the table agrees to skip an entry; skipped players get no ledger
+            transaction.
           </p>
         ) : (
           <p className="text-[11px] text-muted-foreground">
@@ -575,11 +575,12 @@ export function DealerReviewPanel({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {allowIncomplete ? "Override and start the next round" : "Start the next round"}
+              {allowIncomplete ? "Force end round" : "Start the next round"}
             </DialogTitle>
             <DialogDescription>
-              One ledger transfer is written per verified player. The dealer and bet limits carry
-              into the next round.
+              {allowIncomplete
+                ? "Pending players are skipped for this round. Verified results are written to the ledger, and the dealer and limits carry into the next round."
+                : "One ledger transfer is written per verified player. The dealer and bet limits carry into the next round."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -633,7 +634,7 @@ export function DealerReviewPanel({
             </Button>
             <Button onClick={finalize} disabled={finalizing || !canMutate}>
               {finalizing ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-              {allowIncomplete ? "Force next round" : "Finalize & next round"}
+              {allowIncomplete ? "Force end round" : "Finalize & next round"}
             </Button>
           </DialogFooter>
         </DialogContent>
