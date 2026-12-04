@@ -113,8 +113,7 @@ export async function getInBetweenDetails(
       .from("in_between_turns")
       .select("*")
       .eq("session_id", sessionId)
-      .order("created_at", { ascending: false })
-      .limit(150),
+      .order("created_at", { ascending: false }),
     admin.from("in_between_sessions").select("*").eq("session_id", sessionId).maybeSingle(),
   ]);
 
