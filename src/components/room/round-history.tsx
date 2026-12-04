@@ -146,6 +146,7 @@ export function RoundHistory({
                     Dealing {pluralize(round.entries.length, "player")}
                   </p>
                 </div>
+                <Badge variant="gold">Dealer</Badge>
               </div>
 
               {round.entries.map((entry) => (
@@ -156,7 +157,7 @@ export function RoundHistory({
                     <p className="truncate text-[10px] text-muted-foreground">
                       {entry.betCents === null
                         ? "No bet"
-                        : `Bet ${formatCents(entry.betCents, currencySymbol)}`}
+                        : formatCents(entry.betCents, currencySymbol)}
                       {" · "}
                       {displayResult(entry.resultType)}
                     </p>
