@@ -29,9 +29,11 @@ export function UserMenu({
         <PlayerAvatar name={displayName} src={avatarUrl} size="sm" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-semibold">{displayName}</span>
-          <span className="block text-[11px] text-muted-foreground">
-            {isGuest ? "Guest player" : "Registered player"}
-          </span>
+          {isGuest && displayName === "Guest player" ? null : (
+            <span className="block text-[11px] text-muted-foreground">
+              {isGuest ? "Guest player" : "Registered player"}
+            </span>
+          )}
         </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" side="top" className="w-56">
