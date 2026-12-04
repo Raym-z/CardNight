@@ -31,6 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { RoundView, SessionStanding } from "@/lib/data/rooms";
+import { defaultBlackjackBetLimitsCents } from "@/lib/finance/blackjack";
 import { formatCents } from "@/lib/finance/money";
 import { formatTime, pluralize } from "@/lib/format";
 
@@ -53,13 +54,18 @@ export function DealerPanel({
 }) {
   const router = useRouter();
   const { canMutate } = useRoomConnection();
+  const defaultLimits = defaultBlackjackBetLimitsCents(currencySymbol);
   const [limitsOpen, setLimitsOpen] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false);
   const [minAmount, setMinAmount] = useState(
-    activeRound ? String(activeRound.minBetCents / 100) : "5",
+    activeRound
+      ? String(activeRound.minBetCents / 100)
+      : String(defaultLimits.minBetCents / 100),
   );
   const [maxAmount, setMaxAmount] = useState(
-    activeRound ? String(activeRound.maxBetCents / 100) : "100",
+    activeRound
+      ? String(activeRound.maxBetCents / 100)
+      : String(defaultLimits.maxBetCents / 100),
   );
   const [dealerId, setDealerId] = useState(
     activeRound?.dealerSessionParticipantId ?? standings[0]?.sessionParticipantId ?? "",
@@ -95,8 +101,8 @@ export function DealerPanel({
     : 0;
 
   function openLimits() {
-    setMinAmount(String((activeRound?.minBetCents ?? 500) / 100));
-    setMaxAmount(String((activeRound?.maxBetCents ?? 10000) / 100));
+    setMinAmount(String((activeRound?.minBetCents ?? defaultLimits.minBetCents) / 100));
+    setMaxAmount(String((activeRound?.maxBetCents ?? defaultLimits.maxBetCents) / 100));
     setError(null);
     setLimitsOpen(true);
   }

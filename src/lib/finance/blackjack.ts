@@ -18,6 +18,20 @@ export const ROUND_RESULT_TYPES: RoundResultType[] = [
 export const MAX_BET_CENTS = 1_000_000_000;
 export const MAX_MANUAL_MULTIPLIER = 20;
 
+/**
+ * Default first-round limits, in minor units. IDR uses whole-rupiah defaults
+ * that are meaningful for a card night (5.000 / 100.000).
+ */
+export function defaultBlackjackBetLimitsCents(currencySymbol: string): {
+  minBetCents: number;
+  maxBetCents: number;
+} {
+  if (currencySymbol === "IDR") {
+    return { minBetCents: 500_000, maxBetCents: 10_000_000 };
+  }
+  return { minBetCents: 500, maxBetCents: 10_000 };
+}
+
 export function netForResultCents(
   resultType: RoundResultType,
   betCents: number,

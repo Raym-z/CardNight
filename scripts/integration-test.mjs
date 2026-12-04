@@ -1505,6 +1505,41 @@ async function main() {
   check(ownerLeaderboardRow?.is_guest === false, "registered players remain non-guest");
 
   // -------------------------------------------------------------------------
+  // Currency-aware Blackjack limits
+  // -------------------------------------------------------------------------
+  console.log("\n  Currency-aware Blackjack limits");
+
+  const idrOwner = await createUser("idr-limits-owner");
+  const idrPlayer = await createUser("idr-limits-player");
+  const idrRoom = await createRoom(idrOwner.client, "Integration IDR Limits", "IDR");
+  expectOk(
+    await admin.rpc("join_room_as_user", {
+      p_room_id: idrRoom.id,
+      p_user_id: idrPlayer.id,
+      p_is_guest: false,
+      p_guest_name: null,
+      p_guest_avatar: null,
+    }),
+    "IDR limits player joins",
+  );
+  const idrOwnerP = await participantFor(idrRoom.id, idrOwner.id);
+  const idrSessionId = expectOk(
+    await idrOwner.client.rpc("start_session", {
+      p_room_id: idrRoom.id,
+      p_dealer_participant_id: idrOwnerP.id,
+    }),
+    "IDR limits session starts",
+  );
+  const { data: idrRound } = await admin
+    .from("game_rounds")
+    .select("*")
+    .eq("session_id", idrSessionId)
+    .eq("status", "active")
+    .single();
+  check(Number(idrRound.min_bet_cents) === 500000, "IDR default minimum is 5.000");
+  check(Number(idrRound.max_bet_cents) === 10000000, "IDR default maximum is 100.000");
+
+  // -------------------------------------------------------------------------
   // In-Between
   // -------------------------------------------------------------------------
   console.log("\n  In-Between pot + turn flow");

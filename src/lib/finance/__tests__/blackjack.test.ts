@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  defaultBlackjackBetLimitsCents,
   maxManualNetCents,
   netForResultCents,
   validateBetCents,
@@ -66,5 +67,29 @@ describe("manual net limits", () => {
 
   it("rejects non-integer manual amounts", () => {
     expect(validateManualNetCents(10.5, 2000, 10000)).not.toBeNull();
+  });
+});
+
+describe("default table limits", () => {
+  it("uses whole-rupiah defaults for IDR", () => {
+    expect(defaultBlackjackBetLimitsCents("IDR")).toEqual({
+      minBetCents: 500_000,
+      maxBetCents: 10_000_000,
+    });
+  });
+
+  it("keeps 5.00 / 100.00 defaults for other currencies", () => {
+    expect(defaultBlackjackBetLimitsCents("USD")).toEqual({
+      minBetCents: 500,
+      maxBetCents: 10_000,
+    });
+    expect(defaultBlackjackBetLimitsCents("SGD")).toEqual({
+      minBetCents: 500,
+      maxBetCents: 10_000,
+    });
+    expect(defaultBlackjackBetLimitsCents("EUR")).toEqual({
+      minBetCents: 500,
+      maxBetCents: 10_000,
+    });
   });
 });
