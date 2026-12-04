@@ -75,6 +75,21 @@ function idempotencyKey(): string {
   return globalThis.crypto.randomUUID();
 }
 
+function nextActiveTurnId(
+  seats: InBetweenSeatView[],
+  currentParticipantId: string | null,
+): string | null {
+  if (!currentParticipantId) return null;
+  const active = seats
+    .filter((seat) => seat.isInCurrentPot)
+    .sort((a, b) => a.turnOrder - b.turnOrder);
+  const index = active.findIndex(
+    (seat) => seat.sessionParticipantId === currentParticipantId,
+  );
+  if (index < 0) return active[0]?.sessionParticipantId ?? null;
+  return active[(index + 1) % active.length]?.sessionParticipantId ?? null;
+}
+
 function BetComposer({
   potCents,
   currencySymbol,
@@ -261,6 +276,7 @@ export function InBetweenGameBoard({
   const { canMutate } = useRoomConnection();
   const [pending, setPending] = useState(false);
   const [tableMode, setTableMode] = useState(false);
+  const [optimisticTurnId, setOptimisticTurnId] = useState<string | null>(null);
 
   const [betInput, setBetInput] = useState("");
   const [collectOpen, setCollectOpen] = useState(false);
@@ -280,8 +296,9 @@ export function InBetweenGameBoard({
     () => orderedSeats.filter((seat) => seat.isInCurrentPot),
     [orderedSeats],
   );
+  const effectiveTurnParticipantId = optimisticTurnId ?? currentTurnParticipantId;
   const currentSeat = currentSeats.find(
-    (seat) => seat.sessionParticipantId === currentTurnParticipantId,
+    (seat) => seat.sessionParticipantId === effectiveTurnParticipantId,
   ) ?? null;
   const viewerSeat = seats.find((seat) => seat.sessionParticipantId === viewerSeatId) ?? null;
   const canSkipCurrent =
@@ -302,8 +319,12 @@ export function InBetweenGameBoard({
   );
 
   useEffect(() => {
+    setOptimisticTurnId(null);
+  }, [currentTurnParticipantId]);
+
+  useEffect(() => {
     setBetInput("");
-  }, [currentTurnParticipantId, activePot?.id]);
+  }, [effectiveTurnParticipantId, activePot?.id]);
 
   async function run(
     action: () => Promise<{ ok: boolean; error?: string }>,
@@ -379,7 +400,9 @@ export function InBetweenGameBoard({
   }
 
   async function skipCurrentTurn() {
-    await run(
+    const previousOptimisticTurnId = optimisticTurnId;
+    setOptimisticTurnId(nextActiveTurnId(orderedSeats, effectiveTurnParticipantId));
+    const ok = await run(
       () =>
         skipInBetweenTurnAction({
           sessionId,
@@ -387,6 +410,7 @@ export function InBetweenGameBoard({
         }),
       "Turn skipped",
     );
+    if (!ok) setOptimisticTurnId(previousOptimisticTurnId);
   }
 
   async function toggleParticipation(seat: InBetweenSeatView) {
@@ -679,7 +703,7 @@ export function InBetweenGameBoard({
 
           <div className="space-y-2">
             {orderedSeats.map((seat, index) => {
-              const isCurrent = seat.sessionParticipantId === currentTurnParticipantId;
+              const isCurrent = seat.sessionParticipantId === effectiveTurnParticipantId;
               const isViewer = seat.sessionParticipantId === viewerSeatId;
               return (
                 <div
@@ -1137,7 +1161,7 @@ export function InBetweenGameBoard({
                   key={seat.sessionParticipantId}
                   className={cn(
                     "flex items-center gap-2 rounded-xl border px-3 py-2",
-                    seat.sessionParticipantId === currentTurnParticipantId
+                    seat.sessionParticipantId === effectiveTurnParticipantId
                       ? "border-primary/40 bg-primary/[0.06]"
                       : "border-border/70",
                   )}
