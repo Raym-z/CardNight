@@ -70,8 +70,20 @@ export function DealerPanel({
   const dealer = activeRound
     ? standings.find((standing) => standing.sessionParticipantId === activeRound.dealerSessionParticipantId)
     : null;
-  const hasActivity = Boolean(
-    activeRound?.entries.some((entry) => entry.betCents !== null || entry.resultType !== null),
+  const hasResults = Boolean(
+    activeRound?.entries.some(
+      (entry) =>
+        entry.resultType !== null ||
+        entry.status === "submitted" ||
+        entry.status === "verified" ||
+        entry.status === "corrected",
+    ),
+  );
+  const hasCarriedBets = Boolean(
+    activeRound?.entries.some((entry) => entry.betCarriedForward),
+  );
+  const hasConfirmedBets = Boolean(
+    activeRound?.entries.some((entry) => entry.betCents !== null && !entry.betCarriedForward),
   );
   const submittedCount = activeRound
     ? activeRound.entries.filter((entry) => entry.status === "submitted").length
@@ -177,7 +189,12 @@ export function DealerPanel({
                 variant="outline"
                 size="sm"
                 onClick={openLimits}
-                disabled={pending !== null || !canMutate}
+                disabled={pending !== null || !canMutate || hasConfirmedBets}
+                title={
+                  hasConfirmedBets
+                    ? "Limits lock after a player confirms a bet"
+                    : "Change table limits"
+                }
               >
                 <Pencil className="size-3.5" /> Bet limits
               </Button>
@@ -189,9 +206,9 @@ export function DealerPanel({
                 onClick={openAssign}
                 disabled={pending !== null || !canMutate}
                 title={
-                  hasActivity
+                  hasResults
                     ? "Finalize the current round before changing the dealer"
-                    : "Change the dealer"
+                    : "Change the dealer (bets carry over)"
                 }
               >
                 <ArrowRightLeft className="size-3.5" /> {activeRound ? "Change dealer" : "Start round"}
@@ -211,7 +228,11 @@ export function DealerPanel({
                 : "Set on the next round"}
             </p>
             <p className="mt-0.5 text-[10px] text-muted-foreground">
-              {activeRound?.bettingLockedAt ? "Locked once betting starts" : "Dealer can edit"}
+              {activeRound?.bettingLockedAt || hasConfirmedBets
+                ? "Locked once a player confirms a bet"
+                : hasCarriedBets
+                  ? "Carried bets · limits still editable"
+                  : "Dealer can edit"}
             </p>
           </div>
           <div className="rounded-xl border border-border/70 bg-white/[0.02] px-3.5 py-3">
@@ -242,11 +263,11 @@ export function DealerPanel({
           </div>
         </div>
 
-        {isOwner && hasActivity ? (
+        {isOwner && hasResults ? (
           <p className="flex items-start gap-2 rounded-xl border border-gold/20 bg-gold/[0.045] px-3 py-2.5 text-[11px] leading-relaxed text-gold">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />
-            The dealer is locked in until this round is finalized. Changing dealers never discards
-            submitted bets or results.
+            The dealer is locked in once results are submitted. Changing dealers before that keeps
+            every player&apos;s bet.
           </p>
         ) : null}
 
@@ -362,9 +383,14 @@ export function DealerPanel({
                 </div>
               </div>
             ) : null}
-            {hasActivity ? (
+            {hasResults ? (
               <p className="rounded-xl border border-gold/25 bg-gold/[0.05] px-3 py-2.5 text-[12px] text-gold">
-                This round already has bets or results. Finalize it before changing the dealer.
+                This round already has submitted results. Finalize it before changing the dealer.
+              </p>
+            ) : hasCarriedBets ? (
+              <p className="rounded-xl border border-border/70 bg-white/[0.02] px-3 py-2.5 text-[12px] text-muted-foreground">
+                Players&apos; bets will carry into the new round. They can still edit them before
+                submitting results.
               </p>
             ) : null}
             {error ? (
@@ -379,7 +405,7 @@ export function DealerPanel({
             </Button>
             <Button
               onClick={assign}
-              disabled={pending !== null || !dealerId || !canMutate || hasActivity}
+              disabled={pending !== null || !dealerId || !canMutate || hasResults}
             >
               {pending === "dealer" ? (
                 <Loader2 className="size-4 animate-spin" />

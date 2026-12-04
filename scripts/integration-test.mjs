@@ -1046,8 +1046,37 @@ async function main() {
     .select("*")
     .eq("round_id", nextRoundId);
   check(
-    nextEntries.length === 3 && nextEntries.every((entry) => entry.status === "awaiting_bet"),
-    "the next round starts with fresh player entries",
+    nextEntries.length === 3 &&
+      nextEntries.every(
+        (entry) => entry.status === "bet_placed" && entry.bet_carried_forward === true,
+      ),
+    "the next round starts with carried-over bets",
+  );
+  const carriedByParticipant = new Map(
+    nextEntries.map((entry) => [entry.participant_id, entry]),
+  );
+  check(
+    Number(carriedByParticipant.get(bjOneSeat.id)?.bet_cents) === 2000 &&
+      Number(carriedByParticipant.get(bjTwoSeat.id)?.bet_cents) === 5000 &&
+      Number(carriedByParticipant.get(bjThreeSeat.id)?.bet_cents) === 1000,
+    "each player's previous bet amount is preserved",
+  );
+
+  expectOk(
+    await bjDealer.client.rpc("set_round_bet_limits", {
+      p_round_id: nextRoundId,
+      p_min_bet_cents: 1000,
+      p_max_bet_cents: 10000,
+    }),
+    "dealer can adjust limits while bets are carried",
+  );
+  expectError(
+    await bjDealer.client.rpc("set_round_bet_limits", {
+      p_round_id: nextRoundId,
+      p_min_bet_cents: 6000,
+      p_max_bet_cents: 10000,
+    }),
+    "limits that exclude a carried bet",
   );
 
   // The owner can change the dealer only between rounds. The new dealer must
@@ -1085,6 +1114,12 @@ async function main() {
       Boolean(entryFor(dealerChangeEntries, bjDealerSeat.id)),
     "the dealer never receives a player entry",
   );
+  const carriedAfterDealerChange = entryFor(dealerChangeEntries, bjTwoSeat.id);
+  check(
+    Number(carriedAfterDealerChange?.bet_cents) === 5000 &&
+      carriedAfterDealerChange?.bet_carried_forward === true,
+    "bets carry across a dealer change",
+  );
 
   // Realtime invalidates the page when a player submits a bet.
   let roundEntryEvents = 0;
@@ -1110,13 +1145,147 @@ async function main() {
       p_bet_cents: 1500,
       p_expected_revision: bjTwoNextEntry.revision,
     }),
-    "bet submitted after the dealer change",
+    "player edits a carried bet after the dealer change",
+  );
+  const { data: editedCarriedBet } = await admin
+    .from("round_player_entries")
+    .select("*")
+    .eq("id", bjTwoNextEntry.id)
+    .single();
+  check(
+    Number(editedCarriedBet.bet_cents) === 1500 &&
+      editedCarriedBet.bet_carried_forward === false,
+    "an edited bet becomes a current-round bet",
+  );
+  expectError(
+    await bjOne.client.rpc("set_round_bet_limits", {
+      p_round_id: afterDealerChange.id,
+      p_min_bet_cents: 1000,
+      p_max_bet_cents: 20000,
+    }),
+    "limits lock after a player edits a carried bet",
   );
   check(
     await waitFor(() => roundEntryEvents >= 1, "round entry realtime event", 15_000),
     "Realtime publishes round-entry updates",
   );
   await bjTwo.client.removeChannel(roundEntryChannel);
+
+  // -------------------------------------------------------------------------
+  // Carried bets must not trap the owner at the end of the night
+  // -------------------------------------------------------------------------
+  console.log("\n  Carried bet completion guard");
+
+  const carryOwner = await createUser("carryowner");
+  const carryPlayer = await createUser("carryplayer");
+  const carryRoom = await createRoom(carryOwner.client, "Integration Carry Completion");
+  expectOk(
+    await admin.rpc("join_room_as_user", {
+      p_room_id: carryRoom.id,
+      p_user_id: carryPlayer.id,
+      p_is_guest: false,
+      p_guest_name: null,
+      p_guest_avatar: null,
+    }),
+    "carry completion player joins",
+  );
+
+  const carryOwnerParticipant = await participantFor(carryRoom.id, carryOwner.id);
+  const carrySessionId = expectOk(
+    await carryOwner.client.rpc("start_session", {
+      p_room_id: carryRoom.id,
+      p_dealer_participant_id: carryOwnerParticipant.id,
+    }),
+    "carry completion session starts",
+  );
+  const { data: carrySeats } = await admin
+    .from("session_participants")
+    .select("*")
+    .eq("session_id", carrySessionId);
+  const carryPlayerSeat = carrySeats.find(
+    (seat) => seat.participant_id !== carryOwnerParticipant.id,
+  );
+  const { data: carryRound } = await admin
+    .from("game_rounds")
+    .select("*")
+    .eq("session_id", carrySessionId)
+    .eq("status", "active")
+    .single();
+  const { data: carryEntries } = await admin
+    .from("round_player_entries")
+    .select("*")
+    .eq("round_id", carryRound.id);
+  const carryEntry = entryFor(carryEntries, carryPlayerSeat.id);
+
+  expectOk(
+    await carryPlayer.client.rpc("submit_round_bet", {
+      p_entry_id: carryEntry.id,
+      p_bet_cents: 1000,
+      p_expected_revision: carryEntry.revision,
+    }),
+    "carry completion player bets",
+  );
+  const { data: carryAfterBet } = await admin
+    .from("round_player_entries")
+    .select("*")
+    .eq("id", carryEntry.id)
+    .single();
+  expectOk(
+    await carryPlayer.client.rpc("submit_round_result", {
+      p_entry_id: carryAfterBet.id,
+      p_result_type: "draw",
+      p_manual_net_cents: null,
+      p_expected_revision: carryAfterBet.revision,
+    }),
+    "carry completion player draws",
+  );
+  const { data: carryAfterResult } = await admin
+    .from("round_player_entries")
+    .select("*")
+    .eq("id", carryEntry.id)
+    .single();
+  expectOk(
+    await carryOwner.client.rpc("verify_round_entry", {
+      p_entry_id: carryAfterResult.id,
+      p_expected_revision: carryAfterResult.revision,
+    }),
+    "carry completion dealer verifies",
+  );
+  const carryNextRoundId = expectOk(
+    await carryOwner.client.rpc("finalize_blackjack_round", {
+      p_round_id: carryRound.id,
+      p_idempotency_key: randomUUID(),
+      p_allow_incomplete: false,
+    }),
+    "carry completion finalizes to a new round",
+  );
+  const { data: carryNextEntries } = await admin
+    .from("round_player_entries")
+    .select("*")
+    .eq("round_id", carryNextRoundId);
+  check(
+    carryNextEntries.length === 1 &&
+      carryNextEntries[0].bet_carried_forward === true &&
+      Number(carryNextEntries[0].bet_cents) === 1000,
+    "the next round only has a carried default bet",
+  );
+  expectOk(
+    await carryOwner.client.rpc("complete_session", {
+      p_session_id: carrySessionId,
+      p_optimized_transfers: [],
+      p_individual_debts: [],
+    }),
+    "owner can finish with only carried defaults in the active round",
+  );
+  const { data: carryCompletedSession } = await admin
+    .from("game_sessions")
+    .select("status")
+    .eq("id", carrySessionId)
+    .single();
+  check(
+    carryCompletedSession?.status === "completed",
+    "the session completed despite the carried default",
+  );
 
   // -------------------------------------------------------------------------
   // Guest leaderboard identities

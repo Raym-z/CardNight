@@ -399,14 +399,14 @@ isOneToOne: false
                   ]
                 },"round_player_entries": {
                   Row: {
-                    "bet_cents": number | null,"bet_submitted_at": string | null,"created_at": string,"id": string,"manual_net_cents": number | null,"net_cents": number | null,"participant_id": string,"result_submitted_at": string | null,"result_type": Database["public"]['Enums']["round_result_type"] | null,"revision": number,"round_id": string,"session_id": string,"status": Database["public"]['Enums']["round_entry_status"],"updated_at": string,"verified_at": string | null,"verified_by": string | null,"voided_at": string | null
+                    "bet_carried_forward": boolean,"bet_cents": number | null,"bet_submitted_at": string | null,"created_at": string,"id": string,"manual_net_cents": number | null,"net_cents": number | null,"participant_id": string,"result_submitted_at": string | null,"result_type": Database["public"]['Enums']["round_result_type"] | null,"revision": number,"round_id": string,"session_id": string,"status": Database["public"]['Enums']["round_entry_status"],"updated_at": string,"verified_at": string | null,"verified_by": string | null,"voided_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "bet_cents"?: number | null,"bet_submitted_at"?: string | null,"created_at"?: string,"id"?: string,"manual_net_cents"?: number | null,"net_cents"?: number | null,"participant_id": string,"result_submitted_at"?: string | null,"result_type"?: Database["public"]['Enums']["round_result_type"] | null,"revision"?: number,"round_id": string,"session_id": string,"status"?: Database["public"]['Enums']["round_entry_status"],"updated_at"?: string,"verified_at"?: string | null,"verified_by"?: string | null,"voided_at"?: string | null
+                    "bet_carried_forward"?: boolean,"bet_cents"?: number | null,"bet_submitted_at"?: string | null,"created_at"?: string,"id"?: string,"manual_net_cents"?: number | null,"net_cents"?: number | null,"participant_id": string,"result_submitted_at"?: string | null,"result_type"?: Database["public"]['Enums']["round_result_type"] | null,"revision"?: number,"round_id": string,"session_id": string,"status"?: Database["public"]['Enums']["round_entry_status"],"updated_at"?: string,"verified_at"?: string | null,"verified_by"?: string | null,"voided_at"?: string | null
                   }
                   Update: {
-                    "bet_cents"?: number | null,"bet_submitted_at"?: string | null,"created_at"?: string,"id"?: string,"manual_net_cents"?: number | null,"net_cents"?: number | null,"participant_id"?: string,"result_submitted_at"?: string | null,"result_type"?: Database["public"]['Enums']["round_result_type"] | null,"revision"?: number,"round_id"?: string,"session_id"?: string,"status"?: Database["public"]['Enums']["round_entry_status"],"updated_at"?: string,"verified_at"?: string | null,"verified_by"?: string | null,"voided_at"?: string | null
+                    "bet_carried_forward"?: boolean,"bet_cents"?: number | null,"bet_submitted_at"?: string | null,"created_at"?: string,"id"?: string,"manual_net_cents"?: number | null,"net_cents"?: number | null,"participant_id"?: string,"result_submitted_at"?: string | null,"result_type"?: Database["public"]['Enums']["round_result_type"] | null,"revision"?: number,"round_id"?: string,"session_id"?: string,"status"?: Database["public"]['Enums']["round_entry_status"],"updated_at"?: string,"verified_at"?: string | null,"verified_by"?: string | null,"voided_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -667,7 +667,8 @@ isOneToOne: false
       } },
 "correct_round_entry":
 { Args: { "p_entry_id": string,"p_expected_revision"?: number,"p_manual_net_cents"?: number,"p_reason"?: string,"p_result_type": Database["public"]['Enums']["round_result_type"] }; Returns: {
-              "bet_cents": number | null,
+              "bet_carried_forward": boolean,
+"bet_cents": number | null,
 "bet_submitted_at": string | null,
 "created_at": string,
 "id": string,
@@ -865,7 +866,8 @@ isOneToOne: false
                            },
 "submit_round_bet":
 { Args: { "p_bet_cents": number,"p_entry_id": string,"p_expected_revision"?: number }; Returns: {
-              "bet_cents": number | null,
+              "bet_carried_forward": boolean,
+"bet_cents": number | null,
 "bet_submitted_at": string | null,
 "created_at": string,
 "id": string,
@@ -891,7 +893,8 @@ isOneToOne: false
       } },
 "submit_round_result":
 { Args: { "p_entry_id": string,"p_expected_revision"?: number,"p_manual_net_cents"?: number,"p_result_type": Database["public"]['Enums']["round_result_type"] }; Returns: {
-              "bet_cents": number | null,
+              "bet_carried_forward": boolean,
+"bet_cents": number | null,
 "bet_submitted_at": string | null,
 "created_at": string,
 "id": string,
@@ -920,7 +923,8 @@ isOneToOne: false
                            },
 "verify_round_entry":
 { Args: { "p_entry_id": string,"p_expected_revision"?: number }; Returns: {
-              "bet_cents": number | null,
+              "bet_carried_forward": boolean,
+"bet_cents": number | null,
 "bet_submitted_at": string | null,
 "created_at": string,
 "id": string,

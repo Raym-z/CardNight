@@ -298,6 +298,11 @@ export function DealerReviewPanel({
                           </p>
                         </div>
                       </div>
+                      {entry.betCarriedForward ? (
+                        <p className="mt-1.5 text-[10px] text-muted-foreground">
+                          Bet carried from last round; the player can still edit it.
+                        </p>
+                      ) : null}
                       {entry.status === "corrected" && entry.verifiedByName ? (
                         <p className="mt-1.5 text-[10px] text-success">
                           Corrected by {entry.verifiedByName}

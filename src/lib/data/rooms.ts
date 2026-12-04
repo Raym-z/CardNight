@@ -60,6 +60,7 @@ export type RoundEntryView = {
   netCents: number | null;
   status: RoundEntryStatus;
   revision: number;
+  betCarriedForward: boolean;
   betSubmittedAt: string | null;
   resultSubmittedAt: string | null;
   verifiedAt: string | null;
@@ -346,6 +347,7 @@ export async function getSessionDetails(
       netCents: entry.net_cents === null ? null : Number(entry.net_cents),
       status: entry.status,
       revision: entry.revision,
+      betCarriedForward: entry.bet_carried_forward,
       betSubmittedAt: entry.bet_submitted_at,
       resultSubmittedAt: entry.result_submitted_at,
       verifiedAt: entry.verified_at,

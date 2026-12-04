@@ -172,6 +172,7 @@ export function PlayerRoundPanel({
   const isVerified = entry.status === "verified" || entry.status === "corrected";
   const canEditBet = entry.status === "awaiting_bet" || entry.status === "bet_placed";
   const canSubmitResult = entry.status === "bet_placed" || entry.status === "submitted";
+  const hasCarriedBets = round.entries.some((roundEntry) => roundEntry.betCarriedForward);
 
   return (
     <section className="overflow-hidden rounded-2xl border border-border/80 bg-card">
@@ -198,7 +199,11 @@ export function PlayerRoundPanel({
             </p>
           </div>
           <Badge variant={round.bettingLockedAt ? "secondary" : "outline"}>
-            {round.bettingLockedAt ? "Limits locked" : "Betting open"}
+            {round.bettingLockedAt
+              ? "Limits locked"
+              : hasCarriedBets
+                ? "Carried bets"
+                : "Betting open"}
           </Badge>
         </div>
 
@@ -212,6 +217,11 @@ export function PlayerRoundPanel({
                 <p className="numeral mt-0.5 text-3xl font-extrabold tracking-tight">
                   {formatCents(entry.betCents, currencySymbol)}
                 </p>
+                {entry.betCarriedForward && entry.resultType === null ? (
+                  <p className="mt-1 text-[10px] text-muted-foreground">
+                    Carried over from last round. Edit it anytime before submitting your result.
+                  </p>
+                ) : null}
               </div>
               {canEditBet && entry.resultType === null ? (
                 <Button

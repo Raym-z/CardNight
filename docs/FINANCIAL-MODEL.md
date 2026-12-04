@@ -69,7 +69,8 @@ Finalization is a single Postgres transaction:
 2. require every entry to be verified/corrected (or explicitly voided by an
    override);
 3. insert the net transfers with the round’s finalization key;
-4. close the round and create the next round with the same dealer and limits.
+4. close the round and create the next round with the same dealer and limits;
+5. carry every existing bet into the next round as an editable, already-placed bet.
 
 The finalization key makes an uncertain retry return the same next round. A
 second different key cannot finalize the round again. Finishing the session is
@@ -239,6 +240,8 @@ pending ──(sender marks paid)──> paid ──(receiver confirms)──> c
 | Verified results cannot be player-edited | integration suite |
 | Finalize requires resolved entries; override voids explicitly | integration suite |
 | Dealer and limits persist into the next round | integration suite |
+| Bets carry into the next round and remain editable | integration suite |
+| Carried bets survive a dealer change | integration suite |
 | Finalization is idempotent and writes once | integration suite |
 | Realtime round-entry updates | integration suite |
 | Guest leaderboard aggregation | integration suite (same guest across rooms, latest completed name, separate new guest identity) |

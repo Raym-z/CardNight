@@ -170,8 +170,8 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
-        <div className="space-y-5">
-          <section className="rounded-2xl border border-border/80 bg-card p-5">
+        <div className="flex flex-col gap-5">
+          <section className="flex-1 rounded-2xl border border-border/80 bg-card p-5">
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-bold">Players at the table</h2>

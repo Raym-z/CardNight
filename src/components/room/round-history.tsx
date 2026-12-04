@@ -112,6 +112,7 @@ export function RoundHistory({
                           {entry.betCents === null
                             ? "No bet"
                             : `Bet ${formatCents(entry.betCents, currencySymbol)}`}
+                          {entry.betCarriedForward ? " · carried" : ""}
                           {entry.resultType ? ` · ${resultLabel(entry.resultType)}` : ""}
                           {entry.verifiedByName ? ` · ${entry.verifiedByName}` : ""}
                         </p>

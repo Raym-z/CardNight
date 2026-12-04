@@ -106,9 +106,9 @@ All functions are `SECURITY DEFINER` with `search_path = public` and explicit ch
 | `create_room` | authenticated registered profile |
 | `join_room_as_user` | service role only (server action validates password/capacity) |
 | `start_session` | room owner, ≥2 active players, dealer seat |
-| `assign_dealer` | room owner only; only while the active round has no bets/results |
+| `assign_dealer` | room owner only; results block it, bets carry into the new round |
 | `end_dealer_round` | owner or current dealer; only an empty round |
-| `set_round_bet_limits` | active dealer; before the first bet |
+| `set_round_bet_limits` | active dealer; allowed while only carried bets exist |
 | `submit_round_bet` | the player who owns the entry; within round limits |
 | `submit_round_result` | the player who owns the entry; bet required |
 | `verify_round_entry` / `verify_all_round_results` | active dealer |
@@ -173,7 +173,7 @@ Room (open)
         └── cancel_session ──> Session (cancelled), excluded from stats
 ```
 
-Changing a dealer never touches `game_transactions` or balances. It is blocked once the active round has any bet or result; finalize the round instead. `complete_session` is also guarded: an unfinalized round with bets or results must be finalized or explicitly overridden before the session can be completed.
+Changing a dealer never touches `game_transactions` or balances. It is blocked once results are submitted; before that, every player's bet carries into the new round. `complete_session` is also guarded: an unfinalized round with bets or results must be finalized or explicitly overridden before the session can be completed.
 
 ## 9. Statistics & leaderboards
 
